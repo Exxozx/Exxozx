@@ -165,3 +165,26 @@ test('profile, kitchenware and channels survive export/import', () => {
   assert.equal(other.db.equipment.length, app.db.equipment.length);
   assert.equal(other.db.channels.talabat.storeIds.marina, 'TLB-DXB-40212');
 });
+
+test('venue look, brand colour, logo and per-location looks are validated and saved', () => {
+  const app = freshApp();
+  const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+  app.profile.update({ preferences: { venue: 'arcade', brandColor: '#22E1FF' }, logo: png, tagline: 'Play. Eat. Repeat.' });
+  const p = app.profile.get();
+  assert.equal(p.preferences.venue, 'arcade');
+  assert.equal(p.preferences.brandColor, '#22e1ff');
+  assert.equal(p.logo, png);
+  assert.equal(p.tagline, 'Play. Eat. Repeat.');
+  assert.throws(() => app.profile.update({ preferences: { venue: 'disco' } }), (e) => e.status === 400);
+  assert.throws(() => app.profile.update({ preferences: { brandColor: 'red' } }), (e) => e.status === 400);
+  assert.throws(() => app.profile.update({ logo: 'javascript:alert(1)' }), (e) => e.status === 400);
+  assert.throws(() => app.profile.update({ cover: `data:image/jpeg;base64,${'A'.repeat(700 * 1024)}` }), (e) => e.status === 400 && /too large/.test(e.message));
+  app.profile.update({ logo: null });
+  assert.equal(app.profile.get().logo, null);
+  app.updateBranch('airport', { venue: 'noir' });
+  assert.equal(app.branches().find((b) => b.id === 'airport').venue, 'noir');
+  assert.throws(() => app.updateBranch('airport', { venue: 'disco' }), (e) => e.status === 400);
+  const s = app.profileSummary();
+  assert.ok(s.attention.transfersWaiting >= 1);
+  assert.ok(s.attention.ordersWaiting >= 1);
+});

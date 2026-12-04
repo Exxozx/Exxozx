@@ -9,12 +9,35 @@
 - **Fully editable.** The *Setup* tab lets you add, edit and delete dishes and their recipes, ingredients, suppliers and their catalogs, and branches. You can rename the business and change the currency, export everything to JSON and import it back, or start from a blank template. The demo data is just a starting point.
 - **Moves stock between branches on a blockchain.** Branches send and request stock through a shared, permissioned ledger. Every block is hash-linked and signed with the acting branch's Ed25519 key. It also suggests sending one branch's surplus to another branch's shortage before you buy more.
 
+## Your restaurant's own look
+
+Gaming cafés like TrueGamers and Dzzrt theme every station. Muratab does the same for restaurants. Each restaurant picks a **look**, which changes the palette, display typeface, corner shape, card style and background pattern:
+
+| Look | Made for |
+|---|---|
+| Classic | any restaurant (follows the device's light/dark setting) |
+| Arcade | gaming cafés, esports lounges, late-night spots: neon on black, grid pattern |
+| Majlis | Emirati, Arabic and Levantine kitchens: sand and gold, Kufi type, star pattern |
+| Trattoria | Italian, pizzerias, cafés and bakeries: basil and tomato, serif headings, gingham |
+| Sakura | Japanese, sushi and pan-Asian: soft pink and ink, rounded shapes, wave pattern |
+| Coastal | seafood and beach clubs: sea blue and coral, wave lines |
+| Street | burgers, shawarma, food trucks: yellow and black, poster type, hard shadows |
+| Noir | fine dining and lounges: black and champagne, classic serif |
+
+On top of the look, the restaurant can set its **brand colour**, **logo** (shown in the sidebar and on the home screen), a **cover photo** for the home screen and a **tagline**. Like themed stations, **each location can have its own look**: switching location in the top bar switches the skin. The setup wizard suggests a look from the cuisine the owner types (e.g. "gaming café" → Arcade). Everything is under **Look & feel** in the sidebar. Looks are defined in `public/themes.js` (names, previews, fonts) and `public/styles.css` (`html[data-venue="…"]`), so adding one means adding one entry to each.
+
+## A calmer layout
+
+- A **sidebar** groups the pages (Today · Stock & supply · Insights). On phones it becomes a bottom bar with a slide-in menu.
+- **Home** shows only three things: a greeting with today's numbers and two main actions, a short **Needs your attention** list (at most five items, each with the button that deals with it), and six **Your restaurant** tiles that open the matching settings.
+- Pages show the essentials first. For example, Inventory hides four detail columns behind **More columns**, and the stock dashboard shows four headline numbers instead of six.
+
 ## First visit: restaurant setup
 
 The first time Muratab opens, a setup wizard asks for everything the platform needs, once:
 
-1. **Welcome**: language (English / العربية, with full right-to-left layout), theme (system / light / dark) and accent colour. Then either start empty or start from the sample restaurant.
-2. **Restaurant & manager**: name, cuisine, manager's name and title, contact details, currency.
+1. **Welcome & look**: choose the restaurant's look and language (English / العربية, with full right-to-left layout). Then either start empty or start from the sample restaurant.
+2. **Restaurant & manager**: name, cuisine, manager's name and title, contact details, currency, tagline and logo.
 3. **Locations & tables**: every branch with its address and hours, plus a floor plan of tables (name, seats, area). "Add 6 tables with 4 seats in Terrace" builds them in one click.
 4. **Ingredients & stock**: what you cook with and how much is on the shelf at each location.
 5. **Menu & favourites**: dishes, prices, categories, recipes, the channels each dish is sold on, and a ★ on your most popular dishes.
@@ -54,7 +77,7 @@ Requires Node.js 18+. Running the server needs no dependencies.
 ```bash
 cd muratab
 npm start          # http://localhost:3000
-npm test           # 28 tests: inventory, purchasing, transfers, ledger, live prices, editing, profile, orders, delivery-app webhooks
+npm test           # 29 tests: inventory, purchasing, transfers, ledger, live prices, editing, profile, orders, delivery-app webhooks
 npm install && npm run build   # rebuild dist/muratab.html after changing the code
 ```
 
@@ -163,7 +186,7 @@ src/blockchain.js   signed hash-chained ledger and verification
 src/app.js          business logic and persistence
 src/seed.js         demo chain data
 public/             web UI (vanilla JS), used by both: app.js (stock, suppliers, ledger, prices),
-                    home.js, wizard.js, orders.js, i18n.js + i18n-ar.js (Arabic), main.js
+                    themes.js + look.js (venue looks), home.js, wizard.js, orders.js, i18n.js + i18n-ar.js (Arabic), main.js
 dist/muratab.html   the built prototype – open it in a browser
 test/               node:test suite
 ```

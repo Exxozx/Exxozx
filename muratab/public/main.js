@@ -8,7 +8,6 @@ async function init() {
   ]);
   Object.assign(state, { branches, ingredients, menu, meta: ov.meta, profile });
   state.prefs = applyPrefs(profile.preferences);
-  $('#chainName').textContent = ov.meta.chainName || t('Inventory & supply network');
 
   let saved = null;
   try { saved = localStorage.getItem('muratab.branch'); } catch {}
@@ -17,10 +16,19 @@ async function init() {
   sel.innerHTML = branches.map((b) => `<option value="${b.id}">${esc(b.name)}</option>`).join('');
   sel.value = state.branchId;
   sel.addEventListener('change', () => setBranch(sel.value));
+  applyLook();
 
-  document.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('click', () => { state.view = b.dataset.view; render(); }));
+  document.querySelectorAll('.nav-item[data-view]').forEach((b) => b.addEventListener('click', () => { state.view = b.dataset.view; render(); }));
   $('#livePill').addEventListener('click', () => { state.view = 'prices'; render(); });
   $('#langToggle').addEventListener('click', () => setPref('language', state.prefs.language === 'ar' ? 'en' : 'ar'));
+  $('#lookBtn').addEventListener('click', () => { document.body.classList.remove('nav-open'); openLook(); });
+  const toggleNav = () => document.body.classList.toggle('nav-open');
+  $('#menuBtn').addEventListener('click', toggleNav);
+  $('#moreBtn').addEventListener('click', toggleNav);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') document.body.classList.remove('nav-open'); });
+  document.addEventListener('click', (e) => {
+    if (document.body.classList.contains('nav-open') && !e.target.closest('#sidebar, #menuBtn, #moreBtn')) document.body.classList.remove('nav-open');
+  });
 
   if (profile.setupComplete) {
     state.view = 'home';

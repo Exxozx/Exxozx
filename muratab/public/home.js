@@ -1,133 +1,104 @@
 'use strict';
-/* Home: the restaurant's profile at a glance, greeting the manager, with theme/language controls. */
+/* Home: a calm welcome – who you are, what needs you now, and your restaurant at a glance. */
 
 function greeting() {
   const h = new Date().getHours();
   return t(h < 5 ? 'Good evening' : h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening');
 }
 
-/** Theme, colour and language pickers – shared by the home screen and the setup wizard. */
-function prefsControls(prefs) {
-  const seg = (name, options) => `<div class="seg" role="radiogroup" aria-label="${t(name)}">${options.map(([v, l]) =>
-    `<button type="button" role="radio" aria-checked="${prefs[name] === v}" data-pref="${name}" data-val="${v}" ${name === 'language' ? `lang="${v}"` : ''} class="${prefs[name] === v ? 'on' : ''}">${l}</button>`).join('')}</div>`;
-  return `<div class="prefs">
-    <div class="pref"><span class="edit-head">${t('Theme')}</span>${seg('theme', [['system', t('System')], ['light', t('Light')], ['dark', t('Dark')]])}</div>
-    <div class="pref"><span class="edit-head">${t('Colour')}</span><div class="swatches" role="radiogroup" aria-label="${t('Colour')}">${Object.entries(ACCENT_SWATCHES).map(([k, v]) =>
-      `<button type="button" role="radio" aria-checked="${prefs.accent === k}" class="swatch ${prefs.accent === k ? 'on' : ''}" data-pref="accent" data-val="${k}" style="--sw:${v.color}" title="${t(v.name)}"><span class="sr">${t(v.name)}</span></button>`).join('')}</div></div>
-    <div class="pref"><span class="edit-head">${t('Language')}</span>${seg('language', Object.entries(LANGUAGE_NAMES))}</div>
-  </div>`;
-}
-
-function bindPrefs(root) {
-  root.querySelectorAll('[data-pref]').forEach((b) => b.addEventListener('click', () => setPref(b.dataset.pref, b.dataset.val)));
-}
-
-async function setPref(key, value) {
-  state.prefs = applyPrefs({ ...state.prefs, [key]: value });
-  updateLivePill();
-  $('#chainName').textContent = state.meta.chainName || t('Inventory & supply network');
-  render();
-  try {
-    await api('PATCH', '/api/profile', { preferences: { [key]: value } });
-  } catch (e) {
-    toast(e.message, true);
-  }
-}
-
 const editLink = (step, label = 'Edit') => `<button type="button" class="btn sm" data-edit-step="${step}">${t(label)}</button>`;
+
+const TILE_ICONS = {
+  locations: '<path d="M12 21s-7-6.2-7-11a7 7 0 1 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>',
+  menu: '<path d="M7 3v8a2 2 0 0 0 2 2v8M11 3v8M15 3c-1.5 2-2 4-2 6s1 3 2 3v9"/>',
+  star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
+  stock: '<path d="M3 7l9-4 9 4-9 4z"/><path d="M3 7v10l9 4 9-4V7"/>',
+  kitchen: '<path d="M4 11h16v3a6 6 0 0 1-6 6h-4a6 6 0 0 1-6-6z"/><path d="M8 8c0-2 2-2 2-4M12 8c0-2 2-2 2-4"/>',
+  channels: '<path d="M4 12h4l3-8 4 16 3-8h2"/>',
+};
+const tileIcon = (k) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TILE_ICONS[k]}</svg>`;
+
+function brandMarkHtml(p) {
+  const name = p.restaurantName || 'M';
+  return `<span class="brand-mark" aria-hidden="true">${p.logo ? `<img src="${esc(p.logo)}" alt="">` : `<span>${esc(name.trim().charAt(0).toUpperCase())}</span>`}</span>`;
+}
+
+/** At most five things that need a decision now, each with the button that deals with it. */
+function attentionItems(s) {
+  const items = [];
+  if (s.attention.ordersWaiting) items.push({ dot: 'blue', text: t('{n} delivery orders are waiting to be accepted', { n: s.attention.ordersWaiting }), label: 'Open kitchen', go: { view: 'orders', tab: 'kitchen' } });
+  for (const l of s.locations) if (l.stock.short) items.push({ dot: 'red', text: t(l.stock.short === 1 ? '{loc}: 1 ingredient running low' : '{loc}: {n} ingredients running low', { loc: esc(l.name), n: l.stock.short }), label: 'Review', go: { view: 'dashboard', branch: l.id } });
+  if (s.kitchenware.low.length) items.push({ dot: '', text: t('{n} kitchenware items are below their minimum', { n: s.kitchenware.low.length }), label: 'Update counts', step: 5 });
+  if (s.attention.transfersWaiting) items.push({ dot: 'blue', text: t('{n} stock transfers between locations are open', { n: s.attention.transfersWaiting }), label: 'View', go: { view: 'transfers' } });
+  if (!s.menu.dishes) items.push({ dot: '', text: t('Your menu is empty'), label: 'Add dishes', step: 4 });
+  return items.slice(0, 5);
+}
 
 views.home = async () => {
   const s = await api('GET', '/api/profile/summary');
   state.profile = s.profile;
+  state.homeAttention = attentionItems(s);
   const p = s.profile;
   const today = new Date().toLocaleDateString(state.prefs.language === 'ar' ? 'ar-AE' : undefined, { weekday: 'long', day: 'numeric', month: 'long' });
-  const maxSold = Math.max(1, ...s.bestSellers.map((b) => b.qty));
+  const tables = s.locations.reduce((a, l) => a + l.tables, 0);
+  const seats = s.locations.reduce((a, l) => a + l.seats, 0);
   const kwTotal = Object.values(s.kitchenware.byCategory).reduce((a, b) => a + b, 0);
-
-  const locations = s.locations.map((l) => {
-    const tot = l.stock.items || 1;
-    return `<div class="loc">
-      <div class="loc-head"><div><strong>${esc(l.name)}</strong><span class="sub muted">${esc(l.location)}${l.hours ? ` · ${esc(l.hours)}` : ''}</span></div>
-        <span class="chip ${l.stock.short ? 's-low' : 's-ok'}">${l.stock.short ? t('{n} to restock', { n: l.stock.short }) : t('Stock healthy')}</span></div>
-      <div class="bar" aria-hidden="true"><i style="width:${(l.stock.short / tot) * 100}%;background:var(--amber)"></i><i style="width:${(l.stock.healthy / tot) * 100}%;background:var(--green)"></i><i style="width:${(l.stock.excess / tot) * 100}%;background:var(--blue)"></i></div>
-      <div class="stats"><div>${t('Tables')}<b>${l.tables}</b></div><div>${t('Seats')}<b>${l.seats}</b></div><div>${t('In use now')}<b>${l.occupied}/${l.tables}</b></div></div>
-    </div>`;
-  }).join('');
+  const channelsOn = s.channels.filter((c) => c.enabled);
+  const top = s.bestSellers[0];
+  const tile = (icon, label, value, note, attrs, small = false) => `<button type="button" class="tile" ${attrs}>
+    <span class="tile-label">${tileIcon(icon)}${t(label)}</span><span class="tile-value" ${small ? 'style="font-size:19px"' : ''}>${value}</span><span class="tile-note">${note}</span></button>`;
 
   return `
-  <section class="hero card">
-    <div class="hero-main">
-      <span class="eyebrow">${esc(today)}</span>
-      <h1>${greeting()}${p.managerName ? `${t(',')} ${esc(p.managerName)}` : ''}</h1>
-      <p class="hero-sub"><strong>${esc(p.restaurantName)}</strong>${p.cuisine ? ` · ${esc(p.cuisine)}` : ''} · ${t('{n} locations', { n: s.locations.length })}</p>
-      <div class="hero-stats">
-        <div><b>${s.today.orders}</b><span>${t('orders today')}</span></div>
-        <div><b>${money(s.today.revenue)}</b><span>${t('sales today')}</span></div>
-        <div><b>${s.today.active}</b><span>${t('in the kitchen')}</span></div>
-        <div><b>${s.stock.short}</b><span>${t('items to restock')}</span></div>
-      </div>
-      <div class="actions">
-        <button class="btn primary" data-go="orders" data-sub="new">${t('New order')}</button>
-        <button class="btn" data-go="orders" data-sub="kitchen">${t('Kitchen board')}</button>
-        <button class="btn" data-go="dashboard">${t('Stock dashboard')}</button>
-        <button class="btn" data-edit-step="1">${t('Edit profile')}</button>
-      </div>
+  <section class="hero card ${p.cover ? 'has-cover' : ''}" ${p.cover ? `style="--cover:url('${esc(p.cover)}')"` : ''}>
+    <div class="hero-id">${brandMarkHtml(p)}<div><span class="eyebrow">${esc(today)}</span>
+      <div class="hero-sub"><strong>${esc(p.restaurantName)}</strong>${p.cuisine ? ` · ${esc(p.cuisine)}` : ''}</div></div></div>
+    <h1>${greeting()}${p.managerName ? `${t(',')} ${esc(p.managerName.split(' ')[0])}` : ''}</h1>
+    ${p.tagline ? `<p class="hero-sub">${esc(p.tagline)}</p>` : ''}
+    <div class="hero-stats">
+      <div><b>${s.today.orders}</b><span>${t('orders today')}</span></div>
+      <div><b>${money(s.today.revenue)}</b><span>${t('sales today')}</span></div>
+      <div><b>${s.today.active}</b><span>${t('in the kitchen')}</span></div>
     </div>
-    <div class="hero-side">
-      <div class="manager"><span class="avatar" aria-hidden="true">${esc((p.managerName || p.restaurantName || 'M').trim().charAt(0).toUpperCase())}</span>
-        <div><strong>${esc(p.managerName || t('Manager'))}</strong><span class="sub muted">${esc(t(p.managerTitle || 'Manager'))}</span>
-        ${p.phone || p.email ? `<span class="sub muted mono">${esc([p.phone, p.email].filter(Boolean).join(' · '))}</span>` : ''}</div></div>
-      ${prefsControls(state.prefs)}
+    <div class="actions">
+      <button class="btn primary" data-go="orders" data-sub="new">${t('New order')}</button>
+      <button class="btn" data-go="orders" data-sub="kitchen">${t('Kitchen board')}</button>
     </div>
   </section>
 
-  <section class="profile-grid">
-    <div class="card span-2"><div class="card-head"><h2>${t('Locations & tables')}</h2>${editLink(2)}</div>
-      <div class="card-body locs">${locations}</div></div>
+  <section>
+    <div class="section-title"><h2>${t('Needs your attention')}</h2></div>
+    <div class="card attention">${state.homeAttention.map((a, i) => `<div class="attention-item"><span class="dot ${a.dot}" aria-hidden="true"></span><p>${a.text}</p>
+      <button type="button" class="btn sm" data-attn="${i}">${t(a.label)}</button></div>`).join('')
+      || `<div class="all-good"><span class="tick ok" aria-hidden="true">✓</span>${t('All good – nothing needs you right now.')}</div>`}</div>
+  </section>
 
-    <div class="card"><div class="card-head"><h2>${t('Most popular')}</h2>${editLink(4)}</div>
-      <div class="card-body edit-rows">
-        <div class="edit-head">${t("Owner's favourites")}</div>
-        <div class="quotes">${s.menu.picks.map((d) => `<span class="quote best">★ ${esc(d.name)}</span>`).join('') || `<span class="muted">${t('Mark favourites in the menu')}</span>`}</div>
-        <div class="edit-head">${t('Best sellers · last 14 days')}</div>
-        ${s.bestSellers.map((b) => `<div class="rank"><span>${esc(b.name)}</span><span class="meter"><i style="width:${(b.qty / maxSold) * 100}%;background:var(--accent)"></i></span><b class="num">${num(b.qty, 0)}</b></div>`).join('') || `<span class="muted">${t('No orders yet')}</span>`}
-      </div></div>
-
-    <div class="card"><div class="card-head"><h2>${t('Menu')}</h2>${editLink(4)}</div>
-      <div class="card-body edit-rows">
-        <div class="big">${s.menu.dishes} <span>${t('dishes')}</span></div>
-        <div class="quotes">${Object.entries(s.menu.categories).map(([c, n]) => `<span class="quote">${esc(c)} · ${n}</span>`).join('')}</div>
-        <span class="muted">${t('Average price')} ${money(s.menu.averagePrice)}</span>
-      </div></div>
-
-    <div class="card"><div class="card-head"><h2>${t('Stock')}</h2><button type="button" class="btn sm" data-go="inventory">${t('Open')}</button></div>
-      <div class="card-body edit-rows">
-        <div class="big">${s.stock.ingredients} <span>${t('ingredients tracked')}</span></div>
-        <span>${t('Worth {v} across all locations', { v: money(s.stock.value) })}</span>
-        <span class="${s.stock.short ? 'up' : 'down'}">${s.stock.short ? t('{n} items need restocking', { n: s.stock.short }) : t('Nothing needs restocking')}</span>
-        ${editLink(3, 'Edit stock')}
-      </div></div>
-
-    <div class="card"><div class="card-head"><h2>${t('Kitchenware & utilities')}</h2>${editLink(5)}</div>
-      <div class="card-body edit-rows">
-        <div class="big">${num(kwTotal, 0)} <span>${t('items across {n} types', { n: s.kitchenware.items })}</span></div>
-        <div class="quotes">${Object.entries(s.kitchenware.byCategory).map(([c, n]) => `<span class="quote">${esc(t(c))} · ${num(n, 0)}</span>`).join('')}</div>
-        ${s.kitchenware.low.length ? `<div class="edit-head up">${t('Below minimum')}</div>${s.kitchenware.low.slice(0, 4).map((l) => `<span class="sub">${esc(l.name)} – ${esc(l.branchName)}: ${l.have}/${l.minimum}</span>`).join('')}` : `<span class="down">${t('Everything at or above minimum')}</span>`}
-      </div></div>
-
-    <div class="card"><div class="card-head"><h2>${t('Ordering channels')}</h2>${editLink(6)}</div>
-      <div class="list">${s.channels.map((c) => `<div class="list-item"><div><strong>${esc(channelName(c.id))}</strong>
-        <span class="sub muted">${c.kind === 'internal' ? t('In the restaurant') : c.enabled ? t('{n} locations linked', { n: c.linkedStores }) : t('Not connected')}</span></div>
-        <div class="actions">${c.today ? `<span class="muted">${t('{n} today', { n: c.today })}</span>` : ''}${chip(c.enabled ? 'ok' : 'idle', c.enabled ? 'On' : 'Off')}</div></div>`).join('')}</div></div>
+  <section>
+    <div class="section-title"><h2>${t('Your restaurant')}</h2><button type="button" class="btn sm" id="homeLook">${t('Look & feel')}</button></div>
+    <div class="tiles">
+      ${tile('locations', 'Locations', s.locations.length, t('{t} tables · {s} seats', { t: tables, s: seats }), 'data-edit-step="2"')}
+      ${tile('menu', 'Menu', s.menu.dishes, s.menu.picks.length ? `★ ${esc(s.menu.picks.map((d) => d.name).slice(0, 2).join(', '))}` : t('{n} categories', { n: Object.keys(s.menu.categories).length }), 'data-edit-step="4"')}
+      ${tile('star', 'Best seller', top ? esc(top.name) : '—', top ? t('{n} sold in 14 days', { n: num(top.qty, 0) }) : t('No orders yet'), 'data-go="orders" data-sub="history"', true)}
+      ${tile('stock', 'Stock', s.stock.ingredients, s.stock.short ? `<span class="up">${t('{n} need restocking', { n: s.stock.short })}</span>` : t('All stocked'), 'data-go="dashboard"')}
+      ${tile('kitchen', 'Kitchenware', num(kwTotal, 0), s.kitchenware.low.length ? `<span class="up">${t('{n} below minimum', { n: s.kitchenware.low.length })}</span>` : t('{n} types of item', { n: s.kitchenware.items }), 'data-edit-step="5"')}
+      ${tile('channels', 'Ordering channels', channelsOn.length, esc(channelsOn.map((c) => channelName(c.id)).join(', ')) || t('None yet'), 'data-edit-step="6"')}
+    </div>
   </section>`;
 };
 
 views.home.bind = (root) => {
-  bindPrefs(root);
   root.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => {
     if (b.dataset.sub) state.ordersTab = b.dataset.sub;
     state.view = b.dataset.go;
     render();
   }));
   root.querySelectorAll('[data-edit-step]').forEach((b) => b.addEventListener('click', () => openWizard(Number(b.dataset.editStep))));
+  root.querySelectorAll('[data-attn]').forEach((b) => b.addEventListener('click', () => {
+    const a = state.homeAttention[Number(b.dataset.attn)];
+    if (a.step) return openWizard(a.step);
+    if (a.go.tab) state.ordersTab = a.go.tab;
+    state.view = a.go.view;
+    if (a.go.branch && a.go.branch !== state.branchId) return setBranch(a.go.branch);
+    render();
+  }));
+  $('#homeLook', root)?.addEventListener('click', openLook);
 };

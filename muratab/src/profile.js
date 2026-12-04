@@ -12,6 +12,17 @@ const EQUIPMENT_CATEGORIES = ['Cookware', 'Appliances', 'Utensils', 'Tableware',
 const THEMES = ['system', 'light', 'dark'];
 const ACCENTS = ['teal', 'saffron', 'indigo', 'rose', 'olive'];
 const LANGUAGES = ['en', 'ar'];
+// Venue looks: each restaurant (and optionally each location) gets its own skin, the way
+// gaming cafés theme every station. The visual definitions live in public/themes.js.
+const VENUES = ['classic', 'arcade', 'majlis', 'trattoria', 'sakura', 'coastal', 'street', 'noir'];
+const IMAGE_LIMITS = { logo: 150 * 1024, cover: 600 * 1024 }; // characters of data URL
+
+function cleanImage(value, field) {
+  if (value === null || value === '') return null;
+  assert(typeof value === 'string' && /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(value), 400, `${field} must be a PNG, JPEG or WebP image`);
+  assert(value.length <= IMAGE_LIMITS[field], 400, `${field} image is too large – use a smaller picture`);
+  return value;
+}
 
 function createProfileService(ctx) {
   const { save, iso, branch, text, number } = ctx;
@@ -26,13 +37,16 @@ function createProfileService(ctx) {
       managerTitle: 'General Manager',
       phone: '',
       email: '',
-      preferences: { theme: 'system', accent: 'teal', language: 'en' },
+      preferences: { theme: 'system', accent: 'teal', language: 'en', venue: 'classic', brandColor: '' },
+      tagline: '',
+      logo: null,
+      cover: null,
     };
   }
 
   function get() {
     const p = (db().profile ||= defaults());
-    p.preferences ||= defaults().preferences;
+    p.preferences = { ...defaults().preferences, ...(p.preferences || {}) };
     db().channels ||= DEFAULT_CHANNEL_CONFIG();
     db().equipment ||= [];
     return { ...p, restaurantName: db().meta.chainName, currency: db().meta.currency };
@@ -43,7 +57,7 @@ function createProfileService(ctx) {
     const p = db().profile;
     if (body.restaurantName !== undefined) db().meta.chainName = text(body.restaurantName, 'Restaurant name', { max: 80 });
     if (body.currency !== undefined) db().meta.currency = text(body.currency, 'Currency', { max: 6 }).toUpperCase();
-    for (const [k, label, max] of [['cuisine', 'Cuisine', 60], ['managerName', "Manager's name", 60], ['managerTitle', 'Job title', 60], ['phone', 'Phone', 30], ['email', 'Email', 120]]) {
+    for (const [k, label, max] of [['tagline', 'Tagline', 90], ['cuisine', 'Cuisine', 60], ['managerName', "Manager's name", 60], ['managerTitle', 'Job title', 60], ['phone', 'Phone', 30], ['email', 'Email', 120]]) {
       if (body[k] !== undefined) p[k] = text(body[k], label, { required: k === 'managerName' && body.requireManager, max });
     }
     if (body.email) assert(/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(p.email), 400, 'Email address looks incomplete');
@@ -52,7 +66,14 @@ function createProfileService(ctx) {
       if (pr.theme !== undefined) { assert(THEMES.includes(pr.theme), 400, 'Unknown theme'); p.preferences.theme = pr.theme; }
       if (pr.accent !== undefined) { assert(ACCENTS.includes(pr.accent), 400, 'Unknown accent colour'); p.preferences.accent = pr.accent; }
       if (pr.language !== undefined) { assert(LANGUAGES.includes(pr.language), 400, 'Unknown language'); p.preferences.language = pr.language; }
+      if (pr.venue !== undefined) { assert(VENUES.includes(pr.venue), 400, 'Unknown look'); p.preferences.venue = pr.venue; }
+      if (pr.brandColor !== undefined) {
+        assert(pr.brandColor === '' || /^#[0-9a-fA-F]{6}$/.test(pr.brandColor), 400, 'Brand colour must look like #1a2b3c');
+        p.preferences.brandColor = pr.brandColor.toLowerCase();
+      }
     }
+    if (body.logo !== undefined) p.logo = cleanImage(body.logo, 'logo');
+    if (body.cover !== undefined) p.cover = cleanImage(body.cover, 'cover');
     if (body.setupStep !== undefined) p.setupStep = Math.max(0, Math.floor(Number(body.setupStep) || 0));
     if (body.setupComplete !== undefined) {
       if (body.setupComplete) assert(p.managerName, 400, "Add the manager's name before finishing setup");
@@ -100,6 +121,10 @@ function createProfileService(ctx) {
       const data = { name: item.name, location: item.location };
       const b = item.id ? ctx.updateBranch(item.id, data) : ctx.createBranch(data);
       b.phone = text(item.phone, 'Phone', { required: false, max: 30 });
+      if (item.venue !== undefined) {
+        assert(item.venue === '' || VENUES.includes(item.venue), 400, `Unknown look for ${b.name}`);
+        b.venue = item.venue || '';
+      }
       b.hours = text(item.hours, 'Opening hours', { required: false, max: 60 });
       if (item.tables) saveTables(b.id, item.tables);
     }
@@ -229,10 +254,14 @@ function createProfileService(ctx) {
       kitchenware: { items: (d.equipment || []).length, byCategory: byCat, low: lowEquipment },
       channels,
       today: { ...today, revenue: round(today.revenue, 2), active },
+      attention: {
+        ordersWaiting: d.orders.filter((o) => o.status === 'received').length,
+        transfersWaiting: ctx.transfers().filter((t) => t.status === 'requested' || t.status === 'in_transit').length,
+      },
     };
   }
 
   return { get, update, saveTables, saveBranches, saveIngredients, saveEquipment, updateChannels, summary, EQUIPMENT_CATEGORIES };
 }
 
-module.exports = { createProfileService, EQUIPMENT_CATEGORIES, THEMES, ACCENTS, LANGUAGES };
+module.exports = { createProfileService, EQUIPMENT_CATEGORIES, THEMES, ACCENTS, LANGUAGES, VENUES };

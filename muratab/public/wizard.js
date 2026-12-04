@@ -4,7 +4,7 @@
  * saves straight away). The same steps are reused later to edit the profile.
  */
 const WIZARD_STEPS = [
-  { id: 'welcome', title: 'Welcome' },
+  { id: 'welcome', title: 'Welcome & look' },
   { id: 'restaurant', title: 'Restaurant & manager' },
   { id: 'locations', title: 'Locations & tables' },
   { id: 'stock', title: 'Ingredients & stock' },
@@ -39,14 +39,20 @@ STEP_VIEWS.welcome = {
       <h1>${t('Welcome to Muratab')} <span class="ar" lang="ar">مرتب</span></h1>
       <p>${t('Muratab means “neat”. Tell us about your restaurant once – locations, tables, menu, stock and kitchenware – and every screen works from your real information.')}</p>
     </div>
-    <h3>${t('Make it yours')}</h3>
-    ${prefsControls(state.prefs)}
+    <h3>${t('Choose your look')}</h3>
+    <p class="muted" style="margin:0">${t('Like a gaming café that themes every station, Muratab dresses itself in your restaurant’s style. You can change it any time.')}</p>
+    ${venueGallery()}
+    <div class="look-row"><div class="pref"><span class="edit-head">${t('Language')}</span>${langSeg()}</div></div>
     ${setupMode() ? `<h3>${t('How would you like to start?')}</h3>
     <div class="choice-grid">
       <label class="choice"><input type="radio" name="start" value="blank" checked><span><strong>${t('Set up my restaurant')}</strong>${t('Start empty and enter your own locations, menu and stock.')}</span></label>
       <label class="choice"><input type="radio" name="start" value="sample"><span><strong>${t('Start from the sample restaurant')}</strong>${t('A three-branch group with menu, stock and orders already filled in. Edit anything as you go.')}</span></label>
     </div>` : ''}`,
-  bind: (root) => bindPrefs(root),
+  bind(root) {
+    preloadVenueFonts();
+    root.querySelectorAll('[data-venue-card] input').forEach((i) => i.addEventListener('change', async () => { await savePrefs({ venue: i.value }); render(); }));
+    root.querySelectorAll('[data-look-lang]').forEach((b) => b.addEventListener('click', async () => { await savePrefs({ language: b.dataset.lookLang }); render(); }));
+  },
   async save(root) {
     const choice = root.querySelector('input[name=start]:checked')?.value;
     if (setupMode() && choice === 'blank' && !state.wizard.startedBlank) {
@@ -65,7 +71,8 @@ STEP_VIEWS.welcome = {
 
 STEP_VIEWS.restaurant = {
   render: () => {
-    const p = state.profile;
+    // typed-but-unsaved values survive a redraw (e.g. after uploading a logo)
+    const p = { ...state.profile, ...(state.wizard.drafts.restaurant || {}) };
     return `<div class="form-grid">
       ${inp('Restaurant or group name', 'restaurantName', p.restaurantName, 'required maxlength="80" autocomplete="organization"')}
       ${inp('Cuisine / concept', 'cuisine', p.cuisine, `maxlength="60" placeholder="${t('e.g. Lebanese grill, casual dining')}"`)}
@@ -74,25 +81,47 @@ STEP_VIEWS.restaurant = {
       ${inp('Phone', 'phone', p.phone, 'type="tel" maxlength="30" autocomplete="tel"')}
       ${inp('Email', 'email', p.email, 'type="email" maxlength="120" autocomplete="email"')}
       ${inp('Currency code', 'currency', p.currency, 'required maxlength="6"')}
-    </div>`;
+      ${inp('Tagline (shown on your home screen)', 'tagline', p.tagline, `maxlength="90" placeholder="${t('e.g. Grilled the Emirati way since 2009')}"`)}
+    </div>
+    <div class="look-row">${imagePick('logo', 'Logo', 'Square works best')}</div>`;
+  },
+  bind(root) {
+    root.querySelectorAll('[data-upload]').forEach((input) => input.addEventListener('change', async () => {
+      try {
+        const data = await resizeImage(input.files[0], { max: 256, type: 'image/png', limit: 140 * 1024 });
+        state.wizard.drafts.restaurant = Object.fromEntries(new FormData(root));
+        state.profile = await api('PATCH', '/api/profile', { logo: data });
+        applyLook();
+        render();
+      } catch (e) { toast(e.message, true); }
+    }));
+    root.querySelectorAll('[data-remove-img]').forEach((b) => b.addEventListener('click', async () => {
+      state.wizard.drafts.restaurant = Object.fromEntries(new FormData(root));
+      state.profile = await api('PATCH', '/api/profile', { logo: null });
+      applyLook();
+      render();
+    }));
   },
   async save(root) {
     const d = Object.fromEntries(new FormData(root));
     if (!d.restaurantName.trim()) throw new Error(t('Add the restaurant name'));
     if (!d.managerName.trim()) throw new Error(t("Add the manager's name"));
-    await api('PATCH', '/api/profile', { ...d, requireManager: true });
+    state.profile = await api('PATCH', '/api/profile', { ...d, requireManager: true });
+    state.wizard.drafts.restaurant = null;
     await refreshRefs();
+    const idea = suggestVenue(d.cuisine);
+    if (idea && idea !== state.prefs.venue) toast(t('Tip: the {look} look is made for places like yours – try it in Look & feel.', { look: t(VENUES[idea].name) }));
   },
 };
 
 // Locations & tables: edited as a draft, saved in one go.
 function locationDraft() {
-  return (state.wizard.drafts.locations ||= state.branches.map((b) => ({ id: b.id, name: b.name, location: b.location || '', phone: b.phone || '', hours: b.hours || '', tables: (b.tables || []).map((x) => ({ ...x })) })));
+  return (state.wizard.drafts.locations ||= state.branches.map((b) => ({ id: b.id, name: b.name, location: b.location || '', phone: b.phone || '', hours: b.hours || '', venue: b.venue || '', tables: (b.tables || []).map((x) => ({ ...x })) })));
 }
 function collectLocations(root) {
   state.wizard.drafts.locations = [...root.querySelectorAll('.loc-card')].map((card) => ({
     id: card.dataset.id || undefined,
-    ...Object.fromEntries(['name', 'location', 'phone', 'hours'].map((f) => [f, card.querySelector(`[data-f="${f}"]`).value])),
+    ...Object.fromEntries(['name', 'location', 'phone', 'hours', 'venue'].map((f) => [f, card.querySelector(`[data-f="${f}"]`).value])),
     tables: [...card.querySelectorAll('[data-rows] .edit-row')].map((r) => ({
       id: r.dataset.id || undefined,
       label: r.querySelector('[data-f=label]').value,
@@ -122,6 +151,7 @@ STEP_VIEWS.locations = {
             <label>${t('Address / area')}<input data-f="location" value="${esc(b.location)}" maxlength="80"></label>
             <label>${t('Phone')}<input data-f="phone" type="tel" value="${esc(b.phone)}" maxlength="30"></label>
             <label>${t('Opening hours')}<input data-f="hours" value="${esc(b.hours)}" maxlength="60" placeholder="10:00 – 23:00"></label>
+            <label>${t('Look for this location')}<select data-f="venue"><option value="">${t('Same as the restaurant')}</option>${Object.entries(VENUES).map(([id, x]) => `<option value="${id}" ${b.venue === id ? 'selected' : ''}>${t(x.name)}</option>`).join('')}</select></label>
           </div>
           <div class="edit-head">${t('Tables')} · ${t('{n} tables, {s} seats', { n: b.tables.length, s: b.tables.reduce((s, x) => s + (Number(x.seats) || 0), 0) })}</div>
           <div class="edit-row tbl edit-head"><span>${t('Table')}</span><span>${t('Seats')}</span><span>${t('Area')}</span><span></span></div>
@@ -140,7 +170,7 @@ STEP_VIEWS.locations = {
   bind(root) {
     root.querySelectorAll('[data-del-table]').forEach((b) => b.addEventListener('click', () => b.closest('.edit-row').remove()));
     root.querySelector('[data-add-loc]').addEventListener('click', () => {
-      collectLocations(root).push({ name: '', location: '', phone: '', hours: '', tables: [] });
+      collectLocations(root).push({ name: '', location: '', phone: '', hours: '', venue: '', tables: [] });
       render();
     });
     root.querySelectorAll('[data-del-loc]').forEach((b) => b.addEventListener('click', () => {

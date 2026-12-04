@@ -6,7 +6,7 @@ const { buildSeedData } = require('./seed');
 const { createPriceFeed, simulatedSource, httpSource } = require('./prices');
 const { defaultStorage } = require('./storage');
 const { createOrderHub } = require('./orders');
-const { createProfileService } = require('./profile');
+const { createProfileService, VENUES } = require('./profile');
 const { CHANNELS, DEFAULT_CHANNEL_CONFIG, simulatedTransport } = require('./integrations');
 
 const OPEN_PO = ['draft', 'sent'];
@@ -554,6 +554,10 @@ function createApp({
     if (body.location !== undefined) b.location = text(body.location, 'Location', { required: false, max: 80 });
     if (body.phone !== undefined) b.phone = text(body.phone, 'Phone', { required: false, max: 30 });
     if (body.hours !== undefined) b.hours = text(body.hours, 'Opening hours', { required: false, max: 60 });
+    if (body.venue !== undefined) {
+      assert(body.venue === '' || VENUES.includes(body.venue), 400, 'Unknown look');
+      b.venue = body.venue;
+    }
     save();
     return b;
   }
@@ -689,6 +693,7 @@ function createApp({
     get db() { return db; },
     save, iso, branch, stockOf, requireStock, moveStock, transport, rand, text, number,
     inventory: (id) => inventory(id),
+    transfers: () => ledger.transfers(),
     createBranch, updateBranch, deleteBranch, saveIngredient, deleteIngredient,
   };
   const hub = createOrderHub(ctx);

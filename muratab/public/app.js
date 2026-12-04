@@ -178,8 +178,6 @@ views.dashboard = async () => {
     <div class="card kpi ${me.counts.low ? 'warn' : ''}"><div class="label">${t('Below reorder point')}</div><div class="value">${me.counts.low}</div><div class="sub">${t('order soon')}</div></div>
     <div class="card kpi"><div class="label">${t('Excess items')}</div><div class="value">${me.counts.excess}</div><div class="sub">${t('spoilage risk · can be transferred')}</div></div>
     <div class="card kpi"><div class="label">${t('Stock on hand')}</div><div class="value">${money(me.stockValue)}</div><div class="sub">${t('at best trusted price')}</div></div>
-    <div class="card kpi"><div class="label">${t('Sales last 24h')}</div><div class="value">${money(me.revenue24h)}</div><div class="sub">${me.orders24h} orders</div></div>
-    <div class="card kpi"><div class="label">${t('Inbound')}</div><div class="value">${me.openPurchaseOrders + me.inboundTransfers}</div><div class="sub">${me.openPurchaseOrders} POs · ${me.inboundTransfers} transfers</div></div>
   </section>
 
   <section class="grid cols-2">
@@ -248,28 +246,29 @@ views.inventory = async () => {
 
   return `
   <div class="page-head">
-    <div><h1>Inventory · ${esc(branch.name)}</h1><p>${rows.length} ingredients · ${money(totalValue)} on hand. Thresholds use supplier lead time + ${branch.settings.safetyDays} safety days, capped by shelf life.</p></div>
+    <div><h1>${t('Inventory')} · ${esc(branch.name)}</h1><p>${t('{n} ingredients · {v} on hand', { n: rows.length, v: money(totalValue) })}</p></div>
     <button class="btn" id="settingsBtn">${t('Thresholds')}</button>
   </div>
   <div class="card">
     <div class="card-head">
-      <div class="seg">${[['all', 'All'], ['reorder', 'Needs reorder'], ['excess', 'Excess']].map(([k, l]) => `<button data-filter="${k}" class="${f === k ? 'on' : ''}">${l}</button>`).join('')}</div>
-      <input id="invSearch" type="search" placeholder="${t('Search ingredient or category')}" value="${esc(state.invSearch)}" />
+      <div class="seg">${[['all', 'All'], ['reorder', 'Needs reorder'], ['excess', 'Excess']].map(([k, l]) => `<button data-filter="${k}" class="${f === k ? 'on' : ''}">${t(l)}</button>`).join('')}</div>
+      <div class="actions"><input id="invSearch" type="search" placeholder="${t('Search ingredient or category')}" value="${esc(state.invSearch)}" />
+        <button type="button" class="btn sm" id="invDetails" aria-pressed="${Boolean(state.invDetails)}">${t(state.invDetails ? 'Fewer columns' : 'More columns')}</button></div>
     </div>
-    <div class="table-wrap"><table>
-      <thead><tr><th>${t('Ingredient')}</th><th>${t('Status')}</th><th class="num">${t('On hand')}</th><th class="num">${t('Daily use')}</th><th>${t('Days of cover')}</th>
-        <th class="num hide-sm">${t('Reorder / target')}</th><th class="num">${t('Inbound')}</th><th class="num">${t('Order')}</th><th class="num">${t('Surplus')}</th><th></th></tr></thead>
+    <div class="table-wrap ${state.invDetails ? 'show-details' : ''}"><table>
+      <thead><tr><th>${t('Ingredient')}</th><th>${t('Status')}</th><th class="num">${t('On hand')}</th><th class="num detail">${t('Daily use')}</th><th>${t('Days of cover')}</th>
+        <th class="num detail">${t('Reorder / target')}</th><th class="num detail">${t('Inbound')}</th><th class="num">${t('Order')}</th><th class="num detail">${t('Surplus')}</th><th></th></tr></thead>
       <tbody>${shown.map((r) => `
         <tr>
           <td><strong>${esc(r.name)}</strong><span class="sub">${esc(r.category)}</span></td>
           <td>${chip(r.status)}</td>
           <td class="num">${num(r.qty, 2)} ${r.unit}</td>
-          <td class="num">${num(r.avgDailyUsage, 2)}</td>
+          <td class="num detail">${num(r.avgDailyUsage, 2)}</td>
           <td><span class="cover-bar"><i style="width:${Math.min(100, ((r.daysOfCover ?? 0) / 14) * 100)}%;background:${barColor[r.status]}"></i></span> ${num(r.daysOfCover)}d</td>
-          <td class="num hide-sm">${num(r.reorderPoint, 1)} / ${num(r.targetLevel, 1)}</td>
-          <td class="num">${r.incoming ? num(r.incoming, 2) : '<span class="muted">—</span>'}</td>
+          <td class="num detail">${num(r.reorderPoint, 1)} / ${num(r.targetLevel, 1)}</td>
+          <td class="num detail">${r.incoming ? num(r.incoming, 2) : '<span class="muted">—</span>'}</td>
           <td class="num">${r.recommendedOrderQty ? `<strong>${num(r.recommendedOrderQty, 2)}</strong>` : '<span class="muted">—</span>'}</td>
-          <td class="num">${r.surplusQty ? num(r.surplusQty, 2) : '<span class="muted">—</span>'}</td>
+          <td class="num detail">${r.surplusQty ? num(r.surplusQty, 2) : '<span class="muted">—</span>'}</td>
           <td><div class="actions"><button class="btn sm" data-count="${r.ingredientId}">${t('Count')}</button><button class="btn sm" data-waste="${r.ingredientId}">${t('Waste')}</button></div></td>
         </tr>`).join('') || `<tr><td colspan="10" class="empty">${t('No ingredients match.')}</td></tr>`}
       </tbody>
@@ -278,6 +277,7 @@ views.inventory = async () => {
 };
 
 views.inventory.bind = (root) => {
+  $('#invDetails', root).addEventListener('click', () => { state.invDetails = !state.invDetails; render(); });
   root.querySelectorAll('[data-filter]').forEach((b) => b.addEventListener('click', () => { state.invFilter = b.dataset.filter; render(); }));
   const search = $('#invSearch', root);
   search.addEventListener('input', () => {
@@ -385,18 +385,18 @@ views.transfers = async () => {
     api('GET', '/api/ledger/verify'),
   ]);
   const me = state.branchId;
-  const actions = (t) => {
+  const actions = (tr) => {
     const a = [];
-    if (t.status === 'requested' && t.fromBranchId === me) a.push(`<button class="btn sm primary" data-tr="fulfil" data-id="${t.id}">Approve &amp; send</button>`, `<button class="btn sm danger" data-tr="reject" data-id="${t.id}">${t('Reject')}</button>`);
-    if (t.status === 'requested' && t.toBranchId === me) a.push(`<button class="btn sm danger" data-tr="cancel" data-id="${t.id}">${t('Cancel')}</button>`);
-    if (t.status === 'in_transit' && t.toBranchId === me) a.push(`<button class="btn sm primary" data-tr="receive" data-id="${t.id}">${t('Confirm receipt')}</button>`);
+    if (tr.status === 'requested' && tr.fromBranchId === me) a.push(`<button class="btn sm primary" data-tr="fulfil" data-id="${tr.id}">Approve &amp; send</button>`, `<button class="btn sm danger" data-tr="reject" data-id="${tr.id}">${t('Reject')}</button>`);
+    if (tr.status === 'requested' && tr.toBranchId === me) a.push(`<button class="btn sm danger" data-tr="cancel" data-id="${tr.id}">${t('Cancel')}</button>`);
+    if (tr.status === 'in_transit' && tr.toBranchId === me) a.push(`<button class="btn sm primary" data-tr="receive" data-id="${tr.id}">${t('Confirm receipt')}</button>`);
     return a.join('');
   };
   const txSummary = (tx) => {
     const p = tx.payload;
     if (tx.type === 'GENESIS' || tx.type === 'MEMBER_ADD') return `Registered ${p.members.map((m) => esc(m.name)).join(', ')} as signing members`;
-    const t = transfers.find((x) => x.id === p.transferId);
-    const route = p.fromBranchId ? `${esc(branchName(p.fromBranchId))} → ${esc(branchName(p.toBranchId))}` : t ? `${esc(branchName(t.fromBranchId))} → ${esc(branchName(t.toBranchId))}` : '';
+    const tr = transfers.find((x) => x.id === p.transferId);
+    const route = p.fromBranchId ? `${esc(branchName(p.fromBranchId))} → ${esc(branchName(p.toBranchId))}` : tr ? `${esc(branchName(tr.fromBranchId))} → ${esc(branchName(tr.toBranchId))}` : '';
     return `<span class="mono">${esc(p.transferId)}</span> ${route}${p.lines ? ` · ${esc(linesText(p.lines))}` : ''}${p.reason ? ` · “${esc(p.reason)}”` : ''}`;
   };
   return `
@@ -406,13 +406,13 @@ views.transfers = async () => {
   </div>
   <div class="card"><div class="card-head"><h2>Transfers involving ${esc(branchName(me))}</h2><span class="muted">${transfers.length}</span></div>
     <div class="table-wrap"><table><thead><tr><th>${t('Transfer')}</th><th>${t('Route')}</th><th>${t('Items')}</th><th>${t('Status')}</th><th>${t('Last update')}</th><th></th></tr></thead><tbody>
-    ${transfers.map((t) => {
-      const last = t.history[t.history.length - 1];
-      return `<tr><td><span class="mono">${esc(t.id)}</span>${t.note ? `<span class="sub">${esc(t.note)}</span>` : ''}</td>
-        <td><span class="route">${esc(branchName(t.fromBranchId))}<span class="arrow">→</span>${esc(branchName(t.toBranchId))}</span></td>
-        <td>${esc(linesText(t.lines))}</td><td>${chip(t.status)}</td>
+    ${transfers.map((tr) => {
+      const last = tr.history[tr.history.length - 1];
+      return `<tr><td><span class="mono">${esc(tr.id)}</span>${tr.note ? `<span class="sub">${esc(tr.note)}</span>` : ''}</td>
+        <td><span class="route">${esc(branchName(tr.fromBranchId))}<span class="arrow">→</span>${esc(branchName(tr.toBranchId))}</span></td>
+        <td>${esc(linesText(tr.lines))}</td><td>${chip(tr.status)}</td>
         <td>${when(last.at)}<span class="sub">block #${last.block} · signed by ${esc(branchName(last.by))}</span></td>
-        <td><div class="actions">${actions(t)}</div></td></tr>`;
+        <td><div class="actions">${actions(tr)}</div></td></tr>`;
     }).join('') || `<tr><td colspan="6" class="empty">${t('No transfers yet.')}</td></tr>`}
     </tbody></table></div></div>
 
@@ -831,7 +831,8 @@ async function render() {
   const root = $('#view');
   if (render.busy) return void (render.again = true);
   render.busy = true;
-  document.querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('active', b.dataset.view === state.view));
+  document.querySelectorAll('.nav-item[data-view]').forEach((b) => b.classList.toggle('active', b.dataset.view === state.view));
+  document.body.classList.remove('nav-open');
   document.body.classList.toggle('setup-mode', state.view === 'wizard' && !state.profile?.setupComplete);
   try {
     root.innerHTML = await views[state.view]();
@@ -851,8 +852,8 @@ async function render() {
 async function refreshRefs() {
   const [branches, ingredients, menu, ov] = await Promise.all([api('GET', '/api/branches'), api('GET', '/api/ingredients'), api('GET', '/api/menu'), api('GET', '/api/overview')]);
   Object.assign(state, { branches, ingredients, menu, meta: ov.meta });
-  $('#chainName').textContent = ov.meta.chainName;
   if (!branches.some((b) => b.id === state.branchId)) state.branchId = branches[0].id;
+  applyLook();
   const sel = $('#branchSelect');
   sel.innerHTML = branches.map((b) => `<option value="${b.id}">${esc(b.name)}</option>`).join('');
   sel.value = state.branchId;
@@ -895,6 +896,7 @@ function setBranch(id) {
   if (state.pos) Object.assign(state.pos, { cart: {}, tableId: '' });
   $('#branchSelect').value = id;
   try { localStorage.setItem('muratab.branch', id); } catch {}
+  applyLook(); // a location can have its own look
   render();
 }
 

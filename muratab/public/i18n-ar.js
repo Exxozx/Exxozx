@@ -168,3 +168,32 @@ Object.assign(I18N.ar, {
   "Starts at 0 in every branch. Add it to a supplier's catalog to get a live price, and to a dish's recipe so orders use it.":
     'يبدأ من الصفر في كل فرع. أضفه إلى كتالوج مورد ليحصل على سعر مباشر، وإلى وصفة طبق لتستهلكه الطلبات.',
 });
+
+/* Look & feel, sidebar and calmer home */
+Object.assign(I18N.ar, {
+  'Today': 'اليوم', 'Stock & supply': 'المخزون والتوريد', 'Insights': 'التحليلات', 'Transfers': 'التحويلات', 'Look & feel': 'المظهر والهوية', 'More': 'المزيد', 'Location': 'الفرع',
+  'Classic': 'كلاسيكي', 'Arcade': 'آركيد', 'Majlis': 'مجلس', 'Trattoria': 'تراتوريا', 'Sakura': 'ساكورا', 'Coastal': 'ساحلي', 'Street': 'ستريت', 'Noir': 'نوار',
+  'Any restaurant': 'لأي مطعم', 'Gaming cafés, esports lounges, late-night spots': 'مقاهي الألعاب وصالات الرياضات الإلكترونية والسهر',
+  'Emirati, Arabic and Levantine kitchens': 'المطابخ الإماراتية والعربية والشامية', 'Italian, pizzerias, cafés and bakeries': 'الإيطالي والبيتزا والمقاهي والمخابز',
+  'Japanese, sushi and pan-Asian': 'الياباني والسوشي والآسيوي', 'Seafood, beach clubs and poke bars': 'المأكولات البحرية والنوادي الشاطئية',
+  'Burgers, shawarma, food trucks and fast food': 'البرغر والشاورما وعربات الطعام والوجبات السريعة', 'Fine dining, steakhouses and lounges': 'المطاعم الراقية ومطاعم الستيك والصالات',
+  'Suggested': 'مقترح', 'Look': 'الطابع', 'Light or dark': 'فاتح أو داكن', 'This look is always dark': 'هذا الطابع داكن دائماً', 'This look is always light': 'هذا الطابع فاتح دائماً',
+  'Brand colour': 'لون العلامة', 'Use the look’s colour': 'استخدم لون الطابع', 'Optional': 'اختياري', 'Logo': 'الشعار', 'Cover photo': 'صورة الغلاف',
+  'Square works best': 'الأفضل أن يكون مربعاً', 'Shown on the home screen': 'تظهر في الشاشة الرئيسية', 'None': 'لا يوجد', 'Upload': 'رفع', 'Change': 'تغيير',
+  'Look for {b} only': 'طابع خاص بفرع {b}', 'Same as the restaurant': 'نفس طابع المطعم', 'Look for this location': 'طابع هذا الفرع',
+  'Like themed stations in a gaming café, each location can have its own look.': 'مثل محطات مقاهي الألعاب، يمكن لكل فرع أن يكون له طابعه الخاص.',
+  'Give Muratab your restaurant’s personality. Changes apply straight away.': 'امنح مرتب شخصية مطعمك. تُطبَّق التغييرات فوراً.',
+  'Logo saved': 'تم حفظ الشعار', 'Cover photo saved': 'تم حفظ صورة الغلاف', 'Choose a PNG, JPEG or WebP picture': 'اختر صورة PNG أو JPEG أو WebP',
+  'That picture is too large – try a smaller one': 'الصورة كبيرة جداً – جرّب صورة أصغر', 'Could not read that picture': 'تعذّرت قراءة الصورة',
+  'Welcome & look': 'الترحيب والطابع', 'Choose your look': 'اختر طابعك',
+  'Like a gaming café that themes every station, Muratab dresses itself in your restaurant’s style. You can change it any time.': 'كما تُزيّن مقاهي الألعاب كل محطة، يتزيّن مرتب بأسلوب مطعمك. يمكنك تغييره في أي وقت.',
+  'Tagline (shown on your home screen)': 'الشعار النصي (يظهر في الشاشة الرئيسية)', 'e.g. Grilled the Emirati way since 2009': 'مثال: مشاوي على الطريقة الإماراتية منذ ٢٠٠٩',
+  'Tip: the {look} look is made for places like yours – try it in Look & feel.': 'نصيحة: طابع {look} مصمم لأماكن مثل مطعمك – جرّبه من المظهر والهوية.',
+  '{n} delivery orders are waiting to be accepted': '{n} طلبات توصيل بانتظار القبول', 'Open kitchen': 'فتح المطبخ', '{loc}: {n} ingredients running low': '{loc}: {n} مكوّنات على وشك النفاد',
+  '{loc}: 1 ingredient running low': '{loc}: مكوّن واحد على وشك النفاد', 'Review': 'مراجعة', '{n} kitchenware items are below their minimum': '{n} أصناف من أدوات المطبخ تحت الحد الأدنى', 'Update counts': 'تحديث الأعداد',
+  '{n} stock transfers between locations are open': '{n} تحويلات مخزون مفتوحة بين الفروع', 'View': 'عرض', 'Your menu is empty': 'قائمتك فارغة', 'Add dishes': 'إضافة أطباق',
+  'Needs your attention': 'يحتاج انتباهك', 'All good – nothing needs you right now.': 'كل شيء على ما يرام – لا شيء يحتاجك الآن.', 'Your restaurant': 'مطعمك',
+  'Locations': 'الفروع', '{t} tables · {s} seats': '{t} طاولة · {s} مقعد', '{n} categories': '{n} فئات', 'Best seller': 'الأكثر مبيعاً', '{n} sold in 14 days': 'بيع {n} في ١٤ يوماً',
+  '{n} need restocking': '{n} تحتاج تعبئة', 'All stocked': 'المخزون مكتمل', 'Kitchenware': 'أدوات المطبخ', '{n} below minimum': '{n} تحت الحد الأدنى', 'None yet': 'لا شيء بعد',
+  '{n} ingredients · {v} on hand': '{n} مكوّن · {v} متوفر', 'More columns': 'أعمدة أكثر', 'Fewer columns': 'أعمدة أقل', 'All': 'الكل', 'Needs reorder': 'يحتاج إعادة طلب',
+});

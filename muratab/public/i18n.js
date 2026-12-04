@@ -36,7 +36,6 @@ function applyPrefs(prefs = {}) {
   } else {
     root.setAttribute('data-theme', p.theme);
   }
-  root.setAttribute('data-accent', p.accent);
   currentLang = I18N[p.language] ? p.language : 'en';
   root.lang = currentLang;
   root.dir = currentLang === 'ar' ? 'rtl' : 'ltr';
