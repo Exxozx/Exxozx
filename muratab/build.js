@@ -5,6 +5,7 @@
  *
  *   npm run build  ->  dist/muratab.html            (open directly in a browser)
  *                      dist/muratab.artifact.html   (body-only variant for embedding)
+ *                      dist/muratab-preview.html    (team preview: setup skipped, demo data, team bar)
  */
 const fs = require('fs');
 const path = require('path');
@@ -58,8 +59,16 @@ async function main() {
   const keep = head.split('\n').filter((l) => /<title>|<meta name="claude|fonts\.g|<style>/.test(l) || !/<meta|<link/.test(l)).join('\n');
   fs.writeFileSync(path.join(root, 'dist/muratab.artifact.html'), `${keep}\n${body}\n`);
 
+  // Team preview: same app, opens on the filled-in sample restaurant with setup skipped.
+  const flag = '<script>window.MURATAB_PREVIEW = true;</script>\n  ';
+  const pBody = body.replace('<script>', () => `${flag}<script>`);
+  const pHead = head.replace('<title>Muratab</title>', '<title>Muratab Team Preview</title>');
+  const pKeep = keep.replace('<title>Muratab</title>', '<title>Muratab Team Preview</title>');
+  fs.writeFileSync(path.join(root, 'dist/muratab-preview.html'), `<!doctype html>\n<html lang="en">\n<head>${pHead}</head>\n<body>${pBody}</body>\n</html>\n`);
+  fs.writeFileSync(path.join(root, 'dist/muratab-preview.artifact.html'), `${pKeep}\n${pBody}\n`);
+
   const kb = (f) => `${Math.round(fs.statSync(path.join(root, f)).size / 1024)} KB`;
-  console.log(`Built dist/muratab.html (${kb('dist/muratab.html')}) and dist/muratab.artifact.html`);
+  console.log(`Built dist/muratab.html (${kb('dist/muratab.html')}), dist/muratab-preview.html and their .artifact.html variants`);
 }
 
 main().catch((e) => {

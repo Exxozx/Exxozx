@@ -70,6 +70,10 @@ In the prototype, *Simulate order* builds a realistic platform order and passes 
 
 Open **`dist/muratab.html`** in any modern browser (double-click it). That single file is the complete working app: the inventory engine, supplier ordering, live prices and the signed branch ledger all run inside the page. It needs no server and no internet (fonts fall back to system fonts offline). Your changes are saved in that browser. Use *Setup → Business & data* to export them or start again.
 
+### Team preview
+
+`dist/muratab-preview.html` is the same app for the team. It skips the first-visit setup and opens straight on the filled-in sample restaurant. A slim team bar at the top lets you switch looks, open any setup screen without filling anything in, and reset the demo. It keeps its own saved data, separate from the prototype's. Customers get `dist/muratab.html`, which never shows the team bar.
+
 ## Run it as a server
 
 Requires Node.js 18+. Running the server needs no dependencies.

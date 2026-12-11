@@ -8,6 +8,7 @@ async function init() {
   ]);
   Object.assign(state, { branches, ingredients, menu, meta: ov.meta, profile });
   state.prefs = applyPrefs(profile.preferences);
+  if (PREVIEW) document.title = 'Muratab Team Preview';
 
   let saved = null;
   try { saved = localStorage.getItem('muratab.branch'); } catch {}
@@ -30,7 +31,9 @@ async function init() {
     if (document.body.classList.contains('nav-open') && !e.target.closest('#sidebar, #menuBtn, #moreBtn')) document.body.classList.remove('nav-open');
   });
 
-  if (profile.setupComplete) {
+  if (PREVIEW && !profile.setupComplete) state.profile = await completeDemoProfile();
+  mountTeamBar();
+  if (state.profile.setupComplete) {
     state.view = 'home';
   } else {
     state.view = 'wizard';

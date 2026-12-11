@@ -197,3 +197,9 @@ Object.assign(I18N.ar, {
   '{n} need restocking': '{n} تحتاج تعبئة', 'All stocked': 'المخزون مكتمل', 'Kitchenware': 'أدوات المطبخ', '{n} below minimum': '{n} تحت الحد الأدنى', 'None yet': 'لا شيء بعد',
   '{n} ingredients · {v} on hand': '{n} مكوّن · {v} متوفر', 'More columns': 'أعمدة أكثر', 'Fewer columns': 'أعمدة أقل', 'All': 'الكل', 'Needs reorder': 'يحتاج إعادة طلب',
 });
+
+Object.assign(I18N.ar, {
+  'Team preview': 'معاينة الفريق', 'Setup is skipped and the sample restaurant is filled in. Customers never see this bar.': 'تم تخطي الإعداد وتعبئة المطعم التجريبي. لا يرى العملاء هذا الشريط.',
+  'Setup screens': 'شاشات الإعداد', 'Choose…': 'اختر…', 'Reset demo': 'إعادة ضبط العرض', 'Reset the demo?': 'إعادة ضبط العرض؟',
+  'Puts back the sample restaurant with fresh orders, stock and prices.': 'يعيد المطعم التجريبي مع طلبات ومخزون وأسعار جديدة.',
+});

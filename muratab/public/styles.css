@@ -576,3 +576,13 @@ html[data-venue] .hero.has-cover::before { background: linear-gradient(0deg, rgb
   .live-pill { padding: 8px; }
   .sidebar { padding-bottom: calc(90px + env(safe-area-inset-bottom, 0px)); }
 }
+
+/* ---------- team preview bar (preview build only) ---------- */
+.team-bar { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding: 8px max(var(--gutter), env(safe-area-inset-right, 0px)) 8px max(var(--gutter), env(safe-area-inset-left, 0px));
+  background: var(--text); color: var(--bg); font-size: 12px; }
+.team-tag { font-weight: 700; letter-spacing: .06em; text-transform: uppercase; background: var(--accent); color: var(--accent-ink); padding: 2px 8px; border-radius: 999px; }
+.team-note { opacity: .8; flex: 1 1 260px; min-width: 0; }
+.team-ctl { display: flex; gap: 6px; align-items: center; }
+.team-ctl select { padding: 4px 8px; font-size: 12px; }
+.team-bar .btn { background: transparent; color: var(--bg); border-color: color-mix(in srgb, var(--bg) 45%, transparent); }
+@media (max-width: 900px) { .team-note { display: none; } .team-bar { gap: 6px 10px; } }

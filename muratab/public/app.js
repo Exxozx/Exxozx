@@ -897,6 +897,7 @@ function setBranch(id) {
   $('#branchSelect').value = id;
   try { localStorage.setItem('muratab.branch', id); } catch {}
   applyLook(); // a location can have its own look
+  mountTeamBar();
   render();
 }
 

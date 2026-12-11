@@ -9,6 +9,7 @@ async function savePrefs(patch) {
   state.prefs = applyPrefs({ ...state.prefs, ...patch });
   applyLook();
   updateLivePill();
+  mountTeamBar();
   try {
     await api('PATCH', '/api/profile', { preferences: patch });
   } catch (e) {

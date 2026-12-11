@@ -1,7 +1,9 @@
 // Browser implementation of src/storage.js: saves to this browser's localStorage.
 // Falls back to memory (data lasts until the tab closes) if storage is blocked.
-const DB_KEY = 'muratab.v1.db';
-const KEYS_KEY = 'muratab.v1.keys';
+// The team preview build keeps its own data so it never mixes with the user prototype's.
+const PREFIX = typeof window !== 'undefined' && window.MURATAB_PREVIEW ? 'muratab.preview.v1' : 'muratab.v1';
+const DB_KEY = `${PREFIX}.db`;
+const KEYS_KEY = `${PREFIX}.keys`;
 const memory = {};
 
 function read(key) {
