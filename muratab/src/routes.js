@@ -77,7 +77,7 @@ function buildRoutes(app) {
   on('PUT', '/api/equipment', ({ body }) => app.profile.saveEquipment(body.equipment));
 
   // order hub
-  on('GET', '/api/orders', ({ q }) => app.hub.listOrders({ branchId: q.get('branchId'), status: q.get('status'), channel: q.get('channel'), limit: Number(q.get('limit')) || 50 }));
+  on('GET', '/api/orders', ({ q }) => app.hub.listOrders({ branchId: q.get('branchId'), status: q.get('status'), channel: q.get('channel'), q: q.get('q'), limit: Math.min(500, Number(q.get('limit')) || 50) }));
   on('POST', '/api/orders/:id/:action', ({ p, body }) => app.hub.transition(p.id, p.action, body));
 
   // ordering channels & delivery-platform integrations

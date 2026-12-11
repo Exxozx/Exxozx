@@ -141,3 +141,21 @@ test('e-invoices: PINT AE XML round-trip, VAT, TRN checks and three-way matching
   const manual = app.createInvoice({ poId: po.id, invoiceNumber: 'AN-1001' });
   assert.equal(manual.match.issues[0].code, 'NOT_RECEIVED');
 });
+
+test('order history can be searched by customer name, phone, order number, app code and table', () => {
+  const app = freshApp();
+  const all = (q) => app.hub.listOrders({ q, limit: 500 });
+  const aisha = all('mariam');
+  assert.ok(aisha.length >= 4 && aisha.every((o) => o.customer.name === 'Mariam Al Suwaidi'));
+  assert.equal(all('Suwaidi Mariam').length, aisha.length); // word order doesn't matter
+  assert.equal(all('050 123 4567').length, aisha.length); // local format matches +971 numbers
+  assert.equal(all('4567').length, aisha.length); // last digits are enough
+  const one = aisha[0];
+  assert.deepEqual(all(`#${one.number}`).map((o) => o.id), [one.id]);
+  const coded = app.hub.listOrders({ channel: 'talabat', q: 'T4001', limit: 500 });
+  assert.ok(coded.length > 0 && coded.every((o) => o.external.code.startsWith('T4001')));
+  assert.ok(all('t3').some((o) => o.tableId === 'downtown-t3'));
+  assert.equal(all('nobody by this name').length, 0);
+  // search respects the location filter
+  assert.ok(app.hub.listOrders({ q: 'mariam', branchId: 'marina', limit: 500 }).every((o) => o.branchId === 'marina'));
+});

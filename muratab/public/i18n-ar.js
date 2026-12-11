@@ -321,3 +321,9 @@ Object.assign(I18N.ar, {
   '{item}: on the purchase order but not invoiced': '{item}: في أمر الشراء لكنه غير مفوتر',
 });
 Object.assign(I18N.ar, { ' error': ' خطأ', 'No dishes yet – add some in Setup.': 'لا توجد أطباق بعد – أضفها من الإعدادات.', 'No ingredients yet.': 'لا توجد مكوّنات بعد.', 'No suppliers yet.': 'لا يوجد موردون بعد.' });
+Object.assign(I18N.ar, {
+  'Search by customer, phone, order number or table': 'ابحث بالعميل أو الهاتف أو رقم الطلب أو الطاولة', 'Search orders': 'البحث في الطلبات', 'All channels': 'كل القنوات', 'Any status': 'أي حالة',
+  'All locations': 'كل الفروع', '{n} orders found': 'وُجد {n} طلب', 'Latest {n} orders – search to look further back': 'آخر {n} طلب – ابحث للعودة أبعد',
+  'No orders match. Try part of the name, or the last digits of the phone number.': 'لا توجد طلبات مطابقة. جرّب جزءاً من الاسم أو آخر أرقام الهاتف.', 'Spent': 'أنفق', 'Last order': 'آخر طلب', 'Usually orders': 'يطلب عادةً',
+  'Orders through': 'يطلب عبر', 'Walk-in orders ({n})': 'طلبات حضورية ({n})', 'Customer': 'العميل', 'Placed': 'وقت الطلب', 'What happened': 'ما حدث', 'All orders from this customer': 'كل طلبات هذا العميل',
+});

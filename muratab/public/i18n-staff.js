@@ -78,3 +78,11 @@ for (const [lang, values] of Object.entries(STAFF_TRANSLATIONS)) {
 Object.assign(I18N.hi, { pcs: 'नग', kg: 'किलो', g: 'ग्राम', L: 'लीटर', ml: 'मि.ली.', dozen: 'दर्जन', case: 'पेटी', bottle: 'बोतल' });
 Object.assign(I18N.ur, { pcs: 'عدد', kg: 'کلو', g: 'گرام', L: 'لیٹر', ml: 'ملی لیٹر', dozen: 'درجن', case: 'پیٹی', bottle: 'بوتل' });
 Object.assign(I18N.tl, { pcs: 'piraso', kg: 'kg', g: 'g', L: 'litro', ml: 'ml', dozen: 'dosena', case: 'kahon', bottle: 'bote' });
+// order history search
+const HISTORY_KEYS = ['Search by customer, phone, order number or table', 'All channels', 'Any status', 'All locations', '{n} orders found', 'Customer', 'All orders from this customer', 'Last order'];
+const HISTORY_T = {
+  hi: ['ग्राहक, फ़ोन, ऑर्डर नंबर या टेबल से खोजें', 'सभी चैनल', 'कोई भी स्थिति', 'सभी शाखाएँ', '{n} ऑर्डर मिले', 'ग्राहक', 'इस ग्राहक के सभी ऑर्डर', 'पिछला ऑर्डर'],
+  ur: ['گاہک، فون، آرڈر نمبر یا میز سے تلاش کریں', 'تمام چینل', 'کوئی بھی حالت', 'تمام برانچیں', '{n} آرڈر ملے', 'گاہک', 'اس گاہک کے تمام آرڈر', 'پچھلا آرڈر'],
+  tl: ['Hanapin ayon sa customer, telepono, numero ng order o mesa', 'Lahat ng channel', 'Anumang status', 'Lahat ng branch', '{n} order ang nahanap', 'Customer', 'Lahat ng order ng customer na ito', 'Huling order'],
+};
+for (const [lang, vals] of Object.entries(HISTORY_T)) HISTORY_KEYS.forEach((k, i) => { I18N[lang][k] = vals[i]; });

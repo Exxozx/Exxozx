@@ -178,6 +178,33 @@ function buildSeedData(now) {
     }
   }
 
+  // Regular customers with individual orders, so order history can be searched by person.
+  const REGULARS = [
+    ['Mariam Al Suwaidi', '+971 50 123 4567'], ['Khalid Nasser', '+971 55 987 6543'], ['Priya Nair', '+971 52 444 1020'],
+    ['Ahmed Saleh', '+971 56 300 7788'], ['Lina Barakat', '+971 54 210 9090'],
+  ];
+  const regularChannels = ['takeaway', 'talabat', 'deliveroo', 'takeaway', 'talabat'];
+  for (let k = 0; k < 24; k++) {
+    const [name, phone] = REGULARS[k % REGULARS.length];
+    const b = BRANCHES[k % 2];
+    const channel = regularChannels[(k + Math.floor(k / 5)) % regularChannels.length];
+    const at = startOfToday.getTime() - (1 + (k % 12)) * DAY_MS + (13 + (k % 9)) * 3600 * 1000;
+    const picks = [MENU[k % MENU.length], MENU[(k * 3 + 1) % MENU.length]];
+    const items = picks.map((m, j) => ({ menuItemId: m.id, qty: 1 + ((k + j) % 2), name: m.name, unitPrice: m.price }));
+    const ext = channel === 'talabat' || channel === 'deliveroo';
+    orders.push({
+      id: `ord-c${String(k + 1).padStart(3, '0')}`, number: 1000 + seq++, branchId: b.id, channel, status: 'completed',
+      at: new Date(at).toISOString(), items, total: items.reduce((x, i) => x + i.qty * i.unitPrice, 0),
+      consumption: consumptionFor(MENU, items.map((i) => ({ menuItemId: i.menuItemId, qty: i.qty }))),
+      customer: { name, phone }, notes: k % 4 === 0 ? 'Extra sauce on the side' : '',
+      external: ext ? { platform: channel, orderId: `${channel.slice(0, 2)}-${k}`, code: channel === 'talabat' ? `T${400100 + k}` : String(5100 + k), storeId: '', fulfilment: 'delivery' } : null,
+      history: [{ status: 'received', at: new Date(at).toISOString() }, { status: 'completed', at: new Date(at + 35 * 60000).toISOString() }],
+      source: ext ? channel : 'pos',
+    });
+  }
+  orders.sort((x, y) => Date.parse(x.at) - Date.parse(y.at));
+  orders.forEach((o, i) => { o.number = 1001 + i; }); // order numbers follow the date order
+
   const stock = {};
   for (const b of branches) {
     const usage = dailyUsage(orders, b.id, now);

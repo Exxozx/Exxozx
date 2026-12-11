@@ -93,6 +93,8 @@ Ingredients come out of stock when an order is **accepted**. They go back if the
 
 In the prototype, *Simulate order* builds a realistic platform order and passes it through the same webhook code.
 
+**Order history search.** *Orders → Order history* searches the whole history, not just the latest orders. You can search by customer name (any word order), phone number (any format: `050 123 4567` finds `+971 50 123 4567`, and the last digits are enough), order number (`#1042`), delivery-app order code, table or kitchen note. You can also filter by channel, status, or all locations. When the results belong to one person, a summary shows their order count, total spent, last order and usual dish. Click any order to see its details and timeline, or jump to every order from that customer.
+
 ## Try the prototype (no install)
 
 Open **`dist/muratab.html`** in any modern browser (double-click it). That single file is the complete working app: the inventory engine, supplier ordering, live prices and the signed branch ledger all run inside the page. It needs no server and no internet (fonts fall back to system fonts offline). Your changes are saved in that browser. Use *Setup → Business & data* to export them or start again.
@@ -108,7 +110,7 @@ Requires Node.js 18+. Running the server needs no dependencies.
 ```bash
 cd muratab
 npm start          # http://localhost:3000
-npm test           # 36 tests: inventory, purchasing, transfers, ledger, live prices, editing, profile, orders, delivery-app webhooks
+npm test           # 37 tests: inventory, purchasing, transfers, ledger, live prices, editing, profile, orders, delivery-app webhooks
 npm install && npm run build   # rebuild dist/muratab.html after changing the code
 ```
 

@@ -664,3 +664,17 @@ svg.hours .mark-label { fill: var(--accent); font-weight: 600; }
   .count-ctl { width: 100%; }
   .count-ctl input { flex: 1; }
 }
+
+/* ---------- order history search ---------- */
+.history-tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 14px; }
+.history-tools input[type="search"] { flex: 1 1 280px; min-width: 0; font-size: 15px; padding: 10px 12px; }
+.person { display: grid; gap: 12px; padding: 16px 18px; }
+.person-id { display: flex; gap: 12px; align-items: center; }
+.person .stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+table.clickable tbody tr { cursor: pointer; }
+table.clickable tbody tr:hover, table.clickable tbody tr:focus-visible { background: var(--surface-2); outline: none; }
+.detail-grid { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.note-box { margin: 0; padding: 8px 10px; border-radius: var(--radius-sm); background: var(--amber-soft); color: var(--amber); }
+.timeline { margin: 0; padding-inline-start: 20px; display: grid; gap: 4px; font-size: 13px; }
+@media (max-width: 900px) { .person .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.avatar { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: var(--accent); color: var(--accent-ink); font: 700 18px var(--display); flex: none; }

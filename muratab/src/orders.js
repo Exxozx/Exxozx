@@ -273,8 +273,13 @@ function createOrderHub(ctx) {
     }
   }
 
-  function listOrders({ branchId, status, channel, limit = 50 } = {}) {
+  /**
+   * Orders, newest first. `q` searches the whole history: customer name or phone, order
+   * number (#1042), delivery-app order code, table, or the kitchen note.
+   */
+  function listOrders({ branchId, status, channel, q, limit = 50 } = {}) {
     const statuses = status === 'active' ? ACTIVE : status ? status.split(',') : null;
+    const match = q ? orderMatcher(q) : null;
     const out = [];
     const all = db().orders;
     for (let i = all.length - 1; i >= 0 && out.length < limit; i--) {
@@ -282,9 +287,24 @@ function createOrderHub(ctx) {
       if (branchId && o.branchId !== branchId) continue;
       if (statuses && !statuses.includes(o.status || 'completed')) continue;
       if (channel && (o.channel || 'dine_in') !== channel) continue;
+      if (match && !match(o)) continue;
       out.push(o);
     }
     return out;
+  }
+
+  function orderMatcher(query) {
+    const norm = (s) => String(s || '').toLowerCase().replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/\s+/g, ' ').trim();
+    const q = norm(query).replace(/^#/, '');
+    const qDigits = q.replace(/\D/g, '').replace(/^0+/, ''); // "050 123 4567" matches "+971501234567"
+    const tableLabels = new Map(db().branches.flatMap((b) => (b.tables || []).map((tb) => [tb.id, tb.label.toLowerCase()])));
+    return (o) => {
+      const phone = String(o.customer?.phone || '').replace(/\D/g, '');
+      if (qDigits.length >= 4 && phone.includes(qDigits)) return true;
+      if (/^\d+$/.test(q) && String(o.number) === q) return true;
+      const hay = [o.customer?.name, o.external?.code, o.external?.orderId, o.notes, o.tableId && tableLabels.get(o.tableId)].map(norm).join(' | ');
+      return q.split(' ').every((word) => hay.includes(word));
+    };
   }
 
   function tables(branchId) {

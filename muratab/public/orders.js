@@ -9,6 +9,38 @@ const KITCHEN_COLUMNS = [['received', 'New from apps'], ['accepted', 'Accepted']
 const minutesAgo = (iso) => Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000));
 const tableLabel = (id) => state.branches.find((b) => b.id === state.branchId)?.tables?.find((x) => x.id === id)?.label || '';
 
+/** Table or customer for the history list, with the phone when there is one. */
+function historyWho(o) {
+  const tb = o.tableId && state.branches.flatMap((b) => b.tables || []).find((x) => x.id === o.tableId);
+  if (tb) return `${t('Table')} ${esc(tb.label)}`;
+  if (o.customer?.name || o.customer?.phone) return `${esc(o.customer.name || '')}${o.customer.phone ? `<span class="sub muted mono">${esc(o.customer.phone)}</span>` : ''}`;
+  return `<span class="muted">${o.covers ? t('Walk-in orders ({n})', { n: o.covers }) : channelName(o.channel || 'dine_in')}</span>`;
+}
+
+/** Everything about one order, for checking it. */
+function orderDetails(o) {
+  const tb = o.tableId && state.branches.flatMap((b) => b.tables || []).find((x) => x.id === o.tableId);
+  modal(`<h2>${t('Order')} #${o.number} ${chip(o.status || 'completed')}</h2>
+    <div class="form-grid detail-grid">
+      <div><span class="edit-head">${t('Customer')}</span><div>${esc(o.customer?.name || '—')}</div>${o.customer?.phone ? `<span class="sub mono">${esc(o.customer.phone)}</span>` : ''}</div>
+      <div><span class="edit-head">${t('Channel')}</span><div>${channelName(o.channel || 'dine_in')}</div>${o.external?.code ? `<span class="sub mono">${esc(o.external.code)}</span>` : ''}</div>
+      <div><span class="edit-head">${t('Location')}</span><div>${esc(branchName(o.branchId))}</div>${tb ? `<span class="sub">${t('Table')} ${esc(tb.label)}</span>` : ''}</div>
+      <div><span class="edit-head">${t('Placed')}</span><div>${when(o.at)}</div></div>
+    </div>
+    <div class="table-wrap"><table><thead><tr><th>${t('Item')}</th><th class="num">${t('Qty')}</th><th class="num">${t('Unit price')}</th><th class="num">${t('Amount')}</th></tr></thead>
+      <tbody>${o.items.map((it) => `<tr><td>${esc(it.name || it.menuItemId)}${it.notes ? `<span class="sub muted">${esc(it.notes)}</span>` : ''}</td><td class="num">${num(it.qty, 0)}</td><td class="num">${price(it.unitPrice)}</td><td class="num">${price(it.qty * (it.unitPrice ?? 0))}</td></tr>`).join('')}
+      <tr><td colspan="3" class="num"><b>${t('Total')}</b></td><td class="num"><b>${price(o.total)}</b></td></tr></tbody></table></div>
+    ${o.notes ? `<p class="note-box">${esc(o.notes)}</p>` : ''}
+    ${o.rejectReason ? `<p class="up">${t('Reason')}: ${esc(t(o.rejectReason))}</p>` : ''}
+    ${o.history?.length ? `<div class="edit-head">${t('What happened')}</div><ol class="timeline">${o.history.map((h) => `<li><b>${t(STATUS_LABEL[h.status] || h.status)}</b> <span class="muted">${when(h.at)}</span>${h.reason ? ` · ${esc(t(h.reason))}` : ''}</li>`).join('')}</ol>` : ''}
+    <div class="foot">${o.customer?.name || o.customer?.phone ? `<button type="button" class="btn" id="moreFromCustomer">${t('All orders from this customer')}</button>` : ''}<button class="btn primary" value="cancel" formnovalidate>${t('Close')}</button></div>`, async () => {}, { wide: true });
+  $('#moreFromCustomer')?.addEventListener('click', () => {
+    state.historyFilter = { ...(state.historyFilter || {}), q: o.customer.phone || o.customer.name, all: true, channel: '', status: '' };
+    $('#modal').close();
+    render();
+  });
+}
+
 function orderWho(o) {
   if (o.tableId) return `${t('Table')} ${esc(tableLabel(o.tableId) || '?')}`;
   if (o.customer?.name) return esc(o.customer.name);
@@ -90,12 +122,44 @@ const orderPanels = {
   },
 
   async history() {
-    const orders = await api('GET', `/api/orders?branchId=${state.branchId}&limit=60`);
-    return `<div class="card"><div class="table-wrap"><table>
-      <thead><tr><th>#</th><th>${t('Time')}</th><th>${t('Channel')}</th><th>${t('Table / customer')}</th><th>${t('Items')}</th><th class="num">${t('Total')}</th><th>${t('Status')}</th></tr></thead>
-      <tbody>${orders.map((o) => `<tr><td class="mono">${o.number ?? '—'}</td><td>${when(o.at)}</td><td>${channelName(o.channel || 'dine_in')}</td><td>${orderWho(o)}</td>
-        <td>${esc(o.items.map((i) => `${i.qty}× ${i.name || state.menu.find((m) => m.id === i.menuItemId)?.name || i.menuItemId}`).join(', '))}</td>
-        <td class="num">${price(o.total)}</td><td>${chip(o.status || 'completed')}${o.rejectReason ? `<span class="sub muted">${esc(o.rejectReason)}</span>` : ''}</td></tr>`).join('')}</tbody>
+    const f = (state.historyFilter ||= { q: '', channel: '', status: '', all: false });
+    const params = new URLSearchParams({ limit: f.q ? '300' : '60' });
+    if (!f.all) params.set('branchId', state.branchId);
+    for (const k of ['q', 'channel', 'status']) if (f[k]) params.set(k, f[k]);
+    const orders = await api('GET', `/api/orders?${params}`);
+    state.historyOrders = orders;
+    // when the results are one person's orders, show their summary
+    const people = new Set(orders.map((o) => (o.customer?.phone || o.customer?.name || '').replace(/\D/g, '') || o.customer?.name).filter(Boolean));
+    const person = f.q && orders.length && people.size === 1 && orders.every((o) => o.customer) ? orders[0].customer : null;
+    let summary = '';
+    if (person) {
+      const done = orders.filter((o) => !['rejected', 'cancelled'].includes(o.status));
+      const fav = {};
+      for (const o of done) for (const i of o.items) fav[i.name || i.menuItemId] = (fav[i.name || i.menuItemId] || 0) + i.qty;
+      const top = Object.entries(fav).sort((a, b) => b[1] - a[1])[0];
+      const chans = [...new Set(orders.map((o) => channelName(o.channel)))];
+      summary = `<div class="card person"><div class="person-id"><span class="avatar" aria-hidden="true">${esc(person.name.trim().charAt(0).toUpperCase() || '?')}</span>
+        <div><strong>${esc(person.name)}</strong>${person.phone ? `<span class="sub muted mono">${esc(person.phone)}</span>` : ''}</div></div>
+        <div class="stats"><div>${t('Orders')}<b>${num(orders.length, 0)}</b></div><div>${t('Spent')}<b>${money(done.reduce((s, o) => s + o.total, 0))}</b></div>
+        <div>${t('Last order')}<b>${when(orders[0].at)}</b></div><div>${t('Usually orders')}<b>${top ? esc(top[0]) : '—'}</b></div></div>
+        <span class="sub muted">${t('Orders through')} ${esc(chans.join(', '))}</span></div>`;
+    }
+    const sel = (name, options) => `<select data-hf="${name}" aria-label="${t(name === 'channel' ? 'Channel' : 'Status')}">${options.map(([v, l]) => `<option value="${v}" ${f[name] === v ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
+    return `<div class="card history-tools">
+        <input type="search" id="historySearch" value="${esc(f.q)}" placeholder="${t('Search by customer, phone, order number or table')}" aria-label="${t('Search orders')}" autocomplete="off">
+        ${sel('channel', [['', t('All channels')], ...ORDER_CHANNELS.map(([c, l]) => [c, t(l)])])}
+        ${sel('status', [['', t('Any status')], ...['completed', 'received', 'accepted', 'preparing', 'ready', 'rejected', 'cancelled'].map((x) => [x, t(STATUS_LABEL[x])])])}
+        <label class="check"><input type="checkbox" data-hf="all" ${f.all ? 'checked' : ''}> ${t('All locations')}</label>
+      </div>
+      ${summary}
+      <p class="muted small">${f.q || f.channel || f.status ? t('{n} orders found', { n: orders.length }) : t('Latest {n} orders – search to look further back', { n: orders.length })}</p>
+      <div class="card"><div class="table-wrap"><table class="clickable">
+      <thead><tr><th>#</th><th>${t('Time')}</th>${f.all ? `<th>${t('Location')}</th>` : ''}<th>${t('Channel')}</th><th>${t('Table / customer')}</th><th>${t('Items')}</th><th class="num">${t('Total')}</th><th>${t('Status')}</th></tr></thead>
+      <tbody>${orders.map((o, i) => `<tr data-hist="${i}" tabindex="0"><td class="mono">${o.number ?? '—'}</td><td>${when(o.at)}</td>${f.all ? `<td>${esc(branchName(o.branchId))}</td>` : ''}<td>${channelName(o.channel || 'dine_in')}</td>
+        <td>${historyWho(o)}</td>
+        <td>${esc(o.items.map((it) => `${it.qty}× ${it.name || state.menu.find((m) => m.id === it.menuItemId)?.name || it.menuItemId}`).join(', '))}</td>
+        <td class="num">${price(o.total)}</td><td>${chip(o.status || 'completed')}${o.rejectReason ? `<span class="sub muted">${esc(t(o.rejectReason))}</span>` : ''}</td></tr>`).join('')
+        || `<tr><td colspan="8" class="empty">${t('No orders match. Try part of the name, or the last digits of the phone number.')}</td></tr>`}</tbody>
     </table></div></div>`;
   },
 
@@ -137,6 +201,20 @@ views.orders = async () => {
 views.orders.bind = (root) => {
   const pos = state.pos;
   root.querySelectorAll('[data-otab]').forEach((b) => b.addEventListener('click', () => { state.ordersTab = b.dataset.otab; render(); }));
+  const hs = $('#historySearch', root);
+  if (hs) {
+    hs.addEventListener('input', () => {
+      state.historyFilter.q = hs.value;
+      clearTimeout(hs._t);
+      hs._t = setTimeout(async () => { await render(); const box = $('#historySearch'); box.focus(); box.setSelectionRange(box.value.length, box.value.length); }, 300);
+    });
+    root.querySelectorAll('[data-hf]').forEach((el) => el.addEventListener('change', () => { state.historyFilter[el.dataset.hf] = el.type === 'checkbox' ? el.checked : el.value; render(); }));
+    root.querySelectorAll('[data-hist]').forEach((tr) => {
+      const open = () => orderDetails(state.historyOrders[Number(tr.dataset.hist)]);
+      tr.addEventListener('click', open);
+      tr.addEventListener('keydown', (e) => { if (e.key === 'Enter') open(); });
+    });
+  }
   root.querySelectorAll('[data-edit-step]').forEach((b) => b.addEventListener('click', () => openWizard(Number(b.dataset.editStep))));
   const keepFields = () => {
     pos.tableId = $('#posTable')?.value ?? pos.tableId;
