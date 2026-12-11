@@ -5,14 +5,33 @@
  * English, so a missing translation never breaks the screen. To add a language, add a
  * dictionary to I18N and its name to LANGUAGE_NAMES.
  */
-const LANGUAGE_NAMES = { en: 'English', ar: 'العربية' };
-const I18N = { en: {}, ar: {} }; // the Arabic dictionary is filled in by i18n-ar.js
+const LANGUAGE_NAMES = { en: 'English', ar: 'العربية', hi: 'हिन्दी', ur: 'اردو', tl: 'Tagalog' };
+const RTL = ['ar', 'ur'];
+// Arabic is complete; Hindi, Urdu and Tagalog cover the staff screens (orders, kitchen, counting).
+const I18N = { en: {}, ar: {}, hi: {}, ur: {}, tl: {} };
 let currentLang = 'en';
+let currentNumerals = 'latn';
+
+const NATIVE_DIGITS = { ar: '٠١٢٣٤٥٦٧٨٩', ur: '۰۱۲۳۴۵۶۷۸۹', hi: '०१२३४५६७८९' };
+/** Western digits → the language's own digits, when "native numbers" is chosen. */
+function digits(s) {
+  const set = currentNumerals === 'native' && NATIVE_DIGITS[currentLang];
+  return set ? String(s).replace(/[0-9]/g, (d) => set[d]).replace(/\./g, '٫') : String(s);
+}
 
 function t(key, vars) {
   let s = (I18N[currentLang] && I18N[currentLang][key]) || key;
-  if (vars) s = s.replace(/\{(\w+)\}/g, (m, k) => (vars[k] ?? m));
+  if (vars) s = s.replace(/\{(\w+)\}/g, (m, k) => (vars[k] === undefined ? m : typeof vars[k] === 'number' ? digits(vars[k]) : vars[k]));
   return s;
+}
+
+/** Each person (device) can choose their own language and number style. */
+const DEVICE_KEY = 'muratab.device';
+function deviceSettings() { try { return JSON.parse(localStorage.getItem(DEVICE_KEY) || '{}'); } catch { return {}; } }
+function setDeviceSetting(k, v) {
+  const d = deviceSettings();
+  if (v === null) delete d[k]; else d[k] = v;
+  try { localStorage.setItem(DEVICE_KEY, JSON.stringify(d)); } catch {}
 }
 
 const ACCENT_SWATCHES = {
@@ -36,9 +55,14 @@ function applyPrefs(prefs = {}) {
   } else {
     root.setAttribute('data-theme', p.theme);
   }
-  currentLang = I18N[p.language] ? p.language : 'en';
+  const dev = deviceSettings();
+  const lang = dev.language || p.language;
+  currentLang = I18N[lang] ? lang : 'en';
+  currentNumerals = dev.numerals || 'latn';
   root.lang = currentLang;
-  root.dir = currentLang === 'ar' ? 'rtl' : 'ltr';
+  root.dir = RTL.includes(currentLang) ? 'rtl' : 'ltr';
+  const sel = document.getElementById('langSelect');
+  if (sel) sel.value = currentLang;
   document.querySelectorAll('[data-i18n]').forEach((el) => { el.textContent = t(el.dataset.i18n); });
   try { localStorage.setItem(PREFS_CACHE, JSON.stringify(p)); } catch {}
   return p;

@@ -9,6 +9,33 @@
 - **Fully editable.** The *Setup* tab lets you add, edit and delete dishes and their recipes, ingredients, suppliers and their catalogs, and branches. You can rename the business and change the currency, export everything to JSON and import it back, or start from a blank template. The demo data is just a starting point.
 - **Moves stock between branches on a blockchain.** Branches send and request stock through a shared, permissioned ledger. Every block is hash-linked and signed with the acting branch's Ed25519 key. It also suggests sending one branch's surplus to another branch's shortage before you buy more.
 
+## Built for restaurants in the Gulf
+
+### Ramadan mode
+Ramadan dates come from the Umm al-Qura calendar built into the browser (owners can override them, since the moon sighting can move them by a day). Iftar (Maghrib) and suhoor (Fajr, UAE 18.2° convention) are calculated from the sun's position for the restaurant's city. They are close estimates, and the official prayer timetable is the reference. With Ramadan mode on (*Automatic* follows the calendar, *On now* plans ahead):
+- every forecast, reorder suggestion and purchase-order check uses the Ramadan uplift (an owner estimate at first, learned from real orders after three Ramadan days);
+- the Ramadan page shows the day's demand by hour, a **Prepare before sunset** list with a ready-by time, and the ingredients the iftar rush needs against stock on hand;
+- purchase lines that would **outlast their shelf life**, or **outlast Ramadan** (demand drops after Eid), are flagged on the Suppliers page;
+- the home screen warns 30 days ahead and shows today's iftar and prep time during Ramadan.
+
+### True profit per channel
+*Insights → Profit* shows what each dish and each order earns per channel after food cost (live trusted prices), commission, payment fees, packaging and fixed order fees, before rent and staff. Loss-making dishes are highlighted. **Price ideas** shows the app price that would earn the same as dine-in. Commission defaults are **examples**: enter your contract rates under *Channel costs*.
+
+### Quick setup from a spreadsheet or photo
+In setup (Menu and Ingredients steps), upload an **Excel or CSV** file. Columns are matched by name in English or Arabic (`name/الطبق`, `category/القسم`, `price/السعر`, `ingredients/المكونات` such as `Rice 0.2; Onion 30g`). Dishes are added or updated by name. Dishes can be saved without a recipe for now; their stock just isn't tracked until one is added. **Menu photos** are read with Claude on the server (`ANTHROPIC_API_KEY`, optional `MENU_PHOTO_MODEL`), and the result is shown for review before saving. The browser-only prototype can't read photos.
+
+### Stock counts on a phone
+*Stock count* has big −/+ buttons, a "same as system" button and big-difference checks before saving. A **handheld barcode scanner** works everywhere (it types into the scan box). **Camera scanning** works where the browser supports `BarcodeDetector` and camera access (e.g. Chrome on Android with the server version). Counts are saved on the device as you go. If sending fails because the Wi-Fi dropped, the count is queued and sent automatically when the connection returns. Each count has an id, so a retry never applies twice.
+
+### Languages
+English and **Arabic** cover the whole app, with full right-to-left layouts and optional **Arabic digits** (٠١٢). **Each person picks their own language** on their own device from the top bar. The restaurant's default is under *Look & feel*. **Hindi, Urdu (right-to-left) and Tagalog** cover the staff screens (navigation, orders, kitchen board, tables, stock counts, help); owner screens fall back to English. These three should be reviewed by native speakers before rollout.
+
+### Built-in help
+Each page opens with one short, dismissible tip. **Help** in the top bar shows tips for that screen and a **WhatsApp support** button that pre-fills the restaurant, branch and screen. Set the support number with `SUPPORT_WHATSAPP` (and optionally `SUPPORT_HOURS`) on the server. Until it is set, the panel says so.
+
+### E-invoicing readiness (UAE)
+*Invoices* keeps every supplier invoice as structured data (TRNs, lines, VAT at 5%) and runs a **three-way match** against the purchase order and delivery (quantity and price within 2%). Invoices can be typed in, imported as **PINT AE / UBL 2.1 XML**, or (in the prototype) simulated as arriving from an Accredited Service Provider. Any invoice can be exported as PINT AE-style XML. A readiness checklist covers your TRN, legal name, supplier TRNs and ASP, and the publicly announced timeline (pilot July 2026; mandatory from January 2027 for revenue ≥ AED 50M, July 2027 for others; check the Ministry of Finance for the latest). **Before going live, validate the XML (the 51 mandatory fields and identifiers such as the CustomizationID) with your ASP.** All XML code is in `src/einvoice.js`.
+
 ## Your restaurant's own look
 
 Gaming cafés like TrueGamers and Dzzrt theme every station. Muratab does the same for restaurants. Each restaurant picks a **look**, which changes the palette, display typeface, corner shape, card style and background pattern:
@@ -81,7 +108,7 @@ Requires Node.js 18+. Running the server needs no dependencies.
 ```bash
 cd muratab
 npm start          # http://localhost:3000
-npm test           # 29 tests: inventory, purchasing, transfers, ledger, live prices, editing, profile, orders, delivery-app webhooks
+npm test           # 36 tests: inventory, purchasing, transfers, ledger, live prices, editing, profile, orders, delivery-app webhooks
 npm install && npm run build   # rebuild dist/muratab.html after changing the code
 ```
 
@@ -181,6 +208,11 @@ src/routes.js       the API, shared by server and prototype
 src/profile.js      restaurant profile, locations & tables, kitchenware, home summary
 src/orders.js       order lifecycle, kitchen board, platform notifications
 src/integrations.js ordering channels + Talabat / Deliveroo / generic adapters
+src/ramadan.js      Ramadan dates, iftar/suhoor times, demand plan, over-ordering checks
+src/profit.js       profit per dish and order per channel
+src/einvoice.js     supplier invoices: VAT, TRNs, three-way match, PINT AE / UBL XML
+src/menuimport.js   CSV / spreadsheet import (English and Arabic headers)
+src/menuphoto.js    menu photo reading with Claude (server only)
 src/crypto.js       signing/hashing (Node)      web/crypto-browser.js  (browser)
 src/storage.js      JSON-file storage (Node)    web/storage-browser.js (browser)
 web/standalone.js   prototype entry: runs the back end in the page

@@ -26,13 +26,14 @@ const state = {
 // ---------- helpers ----------
 const $ = (sel, root = document) => root.querySelector(sel);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const num = (n, d = 1) => (n == null ? '—' : Number(n).toLocaleString(undefined, { maximumFractionDigits: d }));
-const price = (n) => (n == null ? '—' : `${state.meta.currency || ''} ${Number(n).toFixed(2)}`);
-const money = (n) => `${state.meta.currency || ''} ${Number(n || 0).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
-const when = (iso) => (iso ? new Date(iso).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—');
+const num = (n, d = 1) => (n == null ? '—' : digits(Number(n).toLocaleString('en-US', { maximumFractionDigits: d })));
+const price = (n) => (n == null ? '—' : `${state.meta.currency || ''} ${digits(Number(n).toFixed(2))}`);
+const money = (n) => `${state.meta.currency || ''} ${digits(Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 }))}`;
+const when = (iso) => (iso ? digits(new Date(iso).toLocaleString(LOCALES[currentLang] || 'en-GB', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', numberingSystem: 'latn' })) : '—');
+const LOCALES = { en: 'en-GB', ar: 'ar-AE', hi: 'hi-IN', ur: 'ur-PK', tl: 'fil-PH' };
 const branchName = (id) => (id === 'HQ' ? 'HQ' : state.branches.find((b) => b.id === id)?.name || id);
 const ingName = (id) => state.ingredients.find((i) => i.id === id)?.name || id;
-const ingUnit = (id) => state.ingredients.find((i) => i.id === id)?.unit || '';
+const ingUnit = (id) => t(state.ingredients.find((i) => i.id === id)?.unit || '');
 const STATUS_LABEL = { out: 'Out of stock', critical: 'Critical', low: 'Low', ok: 'Healthy', excess: 'Excess', idle: 'No usage',
   requested: 'Requested', in_transit: 'In transit', received: 'Received', rejected: 'Rejected', cancelled: 'Cancelled', draft: 'Draft', sent: 'Sent',
   accepted: 'Accepted', preparing: 'Preparing', ready: 'Ready', completed: 'Completed', simulated: 'Simulated', pending: 'Sending', error: 'Failed' };
@@ -134,7 +135,7 @@ const modalFoot = (label) => `<div class="foot"><button class="btn" value="cance
 const otherBranchOptions = (selected) =>
   state.branches.filter((b) => b.id !== state.branchId).map((b) => `<option value="${b.id}" ${b.id === selected ? 'selected' : ''}>${esc(b.name)}</option>`).join('');
 const ingredientOptions = (ids, selected) =>
-  state.ingredients.filter((i) => !ids || ids.includes(i.id)).map((i) => `<option value="${i.id}" ${i.id === selected ? 'selected' : ''}>${esc(i.name)} (${i.unit})</option>`).join('');
+  state.ingredients.filter((i) => !ids || ids.includes(i.id)).map((i) => `<option value="${i.id}" ${i.id === selected ? 'selected' : ''}>${esc(i.name)} (${t(i.unit)})</option>`).join('');
 
 // ---------- views ----------
 const views = {};
@@ -151,7 +152,7 @@ views.dashboard = async () => {
       return `<button class="btn sm primary" data-sugg="send" data-s='${esc(JSON.stringify(s))}'>${t('Send now')}</button>`;
     if (s.toBranchId === state.branchId)
       return `<button class="btn sm primary" data-sugg="request" data-s='${esc(JSON.stringify(s))}'>${t('Request')}</button>`;
-    return `<button class="btn sm" data-switch="${s.toBranchId}">Act as ${esc(branchName(s.toBranchId))}</button>`;
+    return `<button class="btn sm" data-switch="${s.toBranchId}">${t('Act as {b}', { b: esc(branchName(s.toBranchId)) })}</button>`;
   };
 
   const seg = (c, n, total) => (n ? `<i style="width:${(n / total) * 100}%;background:${c}" title="${n}"></i>` : '');
@@ -163,14 +164,14 @@ views.dashboard = async () => {
         ${b.id === state.branchId ? chip('ok', 'You') : `<button class="btn sm" data-switch="${b.id}">${t('Switch')}</button>`}
       </div>
       <div class="bar">${seg('var(--red)', b.counts.out + b.counts.critical, total)}${seg('var(--amber)', b.counts.low, total)}${seg('var(--green)', b.counts.ok, total)}${seg('var(--blue)', b.counts.excess, total)}${seg('var(--border)', b.counts.idle, total)}</div>
-      <div class="legend"><span style="--c:var(--red)">${b.counts.out + b.counts.critical} critical</span><span style="--c:var(--amber)">${b.counts.low} low</span><span style="--c:var(--green)">${b.counts.ok} ok</span><span style="--c:var(--blue)">${b.counts.excess} excess</span></div>
+      <div class="legend"><span style="--c:var(--red)">${t('{n} critical', { n: b.counts.out + b.counts.critical })}</span><span style="--c:var(--amber)">${t('{n} low', { n: b.counts.low })}</span><span style="--c:var(--green)">${t('{n} ok', { n: b.counts.ok })}</span><span style="--c:var(--blue)">${t('{n} excess', { n: b.counts.excess })}</span></div>
       <div class="stats"><div>${t('Stock value')}<b>${money(b.stockValue)}</b></div><div>${t('Sales 24h')}<b>${money(b.revenue24h)}</b></div><div>${t('Open POs')}<b>${b.openPurchaseOrders}</b></div></div>
     </div>`;
   }).join('');
 
   return `
   <div class="page-head">
-    <div><h1>${esc(me.name)} overview</h1><p>${esc(me.location)} · stock levels are forecast from the last 14 days of orders.</p></div>
+    <div><h1>${t('{b} overview', { b: esc(me.name) })}</h1><p>${esc(me.location)} · ${t('stock levels are forecast from the last 14 days of orders.')}</p></div>
     <button class="btn primary" id="autoPo" ${attention.length ? '' : 'disabled'}>${t('Auto-order from trusted suppliers')}</button>
   </div>
   <section class="kpis">
@@ -182,12 +183,12 @@ views.dashboard = async () => {
 
   <section class="grid cols-2">
     <div class="card">
-      <div class="card-head"><h2>${t('Needs attention')}</h2><span class="muted">${attention.length} items</span></div>
+      <div class="card-head"><h2>${t('Needs attention')}</h2><span class="muted">${t('{n} items', { n: attention.length })}</span></div>
       <div class="list">${attention.length ? attention.map((r) => `
         <div class="list-item">
           <div><strong>${esc(r.name)}</strong> ${chip(r.status)}
-            <span class="sub muted" style="display:block;font-size:12px">${num(r.qty, 2)} ${r.unit} on hand · ${num(r.daysOfCover)} days cover · lead time ${r.leadTimeDays}d${r.incoming ? ` · ${num(r.incoming, 2)} ${r.unit} inbound` : ''}</span></div>
-          <div class="num">${r.recommendedOrderQty ? `<strong>+${num(r.recommendedOrderQty, 2)} ${r.unit}</strong><span class="sub muted" style="display:block;font-size:12px">${esc(r.supplier?.name || '')}</span>` : `<span class="muted">${t('covered by inbound')}</span>`}</div>
+            <span class="sub muted" style="display:block;font-size:12px">${t('{q} {u} on hand · {d} days cover · lead time {l} days', { q: num(r.qty, 2), u: t(r.unit), d: num(r.daysOfCover), l: r.leadTimeDays })}${r.incoming ? ` · ${t('{q} {u} inbound', { q: num(r.incoming, 2), u: t(r.unit) })}` : ''}</span></div>
+          <div class="num">${r.recommendedOrderQty ? `<strong>+${num(r.recommendedOrderQty, 2)} ${t(r.unit)}</strong><span class="sub muted" style="display:block;font-size:12px">${esc(r.supplier?.name || '')}</span>` : `<span class="muted">${t('covered by inbound')}</span>`}</div>
         </div>`).join('') : `<div class="empty">${t('Everything is above its reorder point.')}</div>`}
       </div>
     </div>
@@ -196,7 +197,7 @@ views.dashboard = async () => {
       <div class="list">${ov.suggestions.length ? ov.suggestions.map((s) => `
         <div class="list-item">
           <div><span class="route">${esc(branchName(s.fromBranchId))}<span class="arrow">→</span>${esc(branchName(s.toBranchId))}</span>
-            <span class="muted" style="display:block;font-size:12px">${num(s.qty, 2)} ${s.unit} ${esc(s.name)} · avoids ~${money(s.estimatedSavings)} of purchasing</span></div>
+            <span class="muted" style="display:block;font-size:12px">${num(s.qty, 2)} ${t(s.unit)} ${esc(s.name)} · ${t('avoids ~{v} of purchasing', { v: money(s.estimatedSavings) })}</span></div>
           ${suggestionAction(s)}
         </div>`).join('') : `<div class="empty">${t('No surplus matches a shortage right now.')}</div>`}
       </div>
@@ -205,10 +206,10 @@ views.dashboard = async () => {
 
   <section>
     <div class="page-head" style="margin-bottom:12px"><h2>${t('Branch network')}</h2>
-      <span class="chip ${ov.ledger.valid ? 's-ok' : 's-critical'}">Ledger ${ov.ledger.valid ? 'verified' : 'INVALID'} · ${ov.ledger.blocks} blocks</span></div>
+      <span class="chip ${ov.ledger.valid ? 's-ok' : 's-critical'}">${t(ov.ledger.valid ? 'Ledger verified · {n} blocks' : 'Ledger INVALID · {n} blocks', { n: ov.ledger.blocks })}</span></div>
     <div class="grid cols-3">${branchCards}</div>
   </section>
-  ${excess.length ? `<p class="muted">Excess here: ${excess.map((r) => `${esc(r.name)} (${num(r.surplusQty, 2)} ${r.unit} above target)`).join(', ')}.</p>` : ''}`;
+  ${excess.length ? `<p class="muted">${t('Excess here:')} ${excess.map((r) => `${esc(r.name)} (${t('{q} {u} above target', { q: num(r.surplusQty, 2), u: t(r.unit) })})`).join(', ')}</p>` : ''}`;
 };
 
 views.dashboard.bind = (root) => {
@@ -262,7 +263,7 @@ views.inventory = async () => {
         <tr>
           <td><strong>${esc(r.name)}</strong><span class="sub">${esc(r.category)}</span></td>
           <td>${chip(r.status)}</td>
-          <td class="num">${num(r.qty, 2)} ${r.unit}</td>
+          <td class="num">${num(r.qty, 2)} ${t(r.unit)}</td>
           <td class="num detail">${num(r.avgDailyUsage, 2)}</td>
           <td><span class="cover-bar"><i style="width:${Math.min(100, ((r.daysOfCover ?? 0) / 14) * 100)}%;background:${barColor[r.status]}"></i></span> ${num(r.daysOfCover)}d</td>
           <td class="num detail">${num(r.reorderPoint, 1)} / ${num(r.targetLevel, 1)}</td>
@@ -326,15 +327,15 @@ views.suppliers = async () => {
   };
   return `
   <div class="page-head">
-    <div><h1>Suppliers &amp; purchasing</h1><p>${t('Only trusted suppliers can receive orders. The best supplier per item balances price and on-time delivery.')}</p></div>
+    <div><h1>${t('Suppliers & purchasing')}</h1><p>${t('Only trusted suppliers can receive orders. The best supplier per item balances price and on-time delivery.')}</p></div>
     <div class="actions"><button class="btn" id="newPo">${t('New purchase order')}</button><button class="btn primary" id="autoPo">${t('Auto-order shortages')}</button></div>
   </div>
-  <div class="card"><div class="card-head"><h2>Purchase orders · ${esc(branchName(state.branchId))}</h2><span class="muted">${pos.length} total</span></div>
+  <div class="card"><div class="card-head"><h2>${t('Purchase orders')} · ${esc(branchName(state.branchId))}</h2><span class="muted">${t('{n} total', { n: pos.length })}</span></div>
     <div class="table-wrap"><table><thead><tr><th>${t('Order')}</th><th>${t('Supplier')}</th><th>${t('Lines')}</th><th class="num">${t('Total')}</th><th>${t('Status')}</th><th>${t('Expected')}</th><th></th></tr></thead><tbody>
     ${pos.map((p) => `<tr>
       <td><span class="mono">${esc(p.id)}</span><span class="sub">${when(p.createdAt)}${p.auto ? ' · auto' : ''}</span></td>
       <td>${esc(p.supplierName)}${p.confirmation ? `<span class="sub mono">${esc(p.confirmation)}</span>` : ''}</td>
-      <td>${esc(linesText(p.lines))}</td>
+      <td>${esc(linesText(p.lines))}${p.lines.filter((l) => l.warnings).map((l) => l.warnings.map((w) => `<span class="sub warn-line">⚠ ${esc(ingName(l.ingredientId))}: ${esc(orderWarning(w))}</span>`).join('')).join('')}</td>
       <td class="num">${money(p.total)}</td>
       <td>${chip(p.status)}</td>
       <td>${p.status === 'received' ? `<span class="muted">received ${when(p.receivedAt)}</span>` : when(p.expectedAt)}</td>
@@ -347,8 +348,8 @@ views.suppliers = async () => {
         ${chip(s.trusted ? 'trusted' : 'untrusted', s.trusted ? 'Trusted' : 'Not trusted')}
       </div>
       <div class="stats"><div>${t('Rating')}<b>${s.rating.toFixed(1)} / 5</b></div><div>${t('On time')}<b>${Math.round(s.onTimeRate * 100)}%</b></div><div>${t('Items')}<b>${s.catalog.length}</b></div></div>
-      <div style="font-size:12px" class="muted">${s.catalog.map((c) => `${esc(ingName(c.ingredientId))} ${money(c.unitPrice)}/${ingUnit(c.ingredientId)} · ${c.leadTimeDays}d`).join('<br>')}</div>
-      <button class="btn sm" data-trust="${s.id}" data-val="${!s.trusted}">${s.trusted ? 'Revoke trust' : 'Mark as trusted'}</button>
+      <div style="font-size:12px" class="muted">${s.catalog.map((c) => `${esc(ingName(c.ingredientId))} ${money(c.unitPrice)}/${ingUnit(c.ingredientId)} · ${t('{n} days', { n: c.leadTimeDays })}`).join('<br>')}</div>
+      <button class="btn sm" data-trust="${s.id}" data-val="${!s.trusted}">${t(s.trusted ? 'Revoke trust' : 'Mark as trusted')}</button>
     </div>`).join('')}
   </section>`;
 };
@@ -394,7 +395,7 @@ views.transfers = async () => {
   };
   const txSummary = (tx) => {
     const p = tx.payload;
-    if (tx.type === 'GENESIS' || tx.type === 'MEMBER_ADD') return `Registered ${p.members.map((m) => esc(m.name)).join(', ')} as signing members`;
+    if (tx.type === 'GENESIS' || tx.type === 'MEMBER_ADD') return t('Registered {names} as signing members', { names: p.members.map((m) => esc(m.name)).join(', ') });
     const tr = transfers.find((x) => x.id === p.transferId);
     const route = p.fromBranchId ? `${esc(branchName(p.fromBranchId))} → ${esc(branchName(p.toBranchId))}` : tr ? `${esc(branchName(tr.fromBranchId))} → ${esc(branchName(tr.toBranchId))}` : '';
     return `<span class="mono">${esc(p.transferId)}</span> ${route}${p.lines ? ` · ${esc(linesText(p.lines))}` : ''}${p.reason ? ` · “${esc(p.reason)}”` : ''}`;
@@ -404,14 +405,14 @@ views.transfers = async () => {
     <div><h1>${t('Branch transfers')}</h1><p>${t('Every movement of stock between branches is a signed block on the shared ledger. Each branch can only sign its own side.')}</p></div>
     <div class="actions"><button class="btn" id="reqBtn">${t('Request stock')}</button><button class="btn primary" id="sendBtn">${t('Send stock')}</button></div>
   </div>
-  <div class="card"><div class="card-head"><h2>Transfers involving ${esc(branchName(me))}</h2><span class="muted">${transfers.length}</span></div>
+  <div class="card"><div class="card-head"><h2>${t('Transfers involving {b}', { b: esc(branchName(me)) })}</h2><span class="muted">${transfers.length}</span></div>
     <div class="table-wrap"><table><thead><tr><th>${t('Transfer')}</th><th>${t('Route')}</th><th>${t('Items')}</th><th>${t('Status')}</th><th>${t('Last update')}</th><th></th></tr></thead><tbody>
     ${transfers.map((tr) => {
       const last = tr.history[tr.history.length - 1];
       return `<tr><td><span class="mono">${esc(tr.id)}</span>${tr.note ? `<span class="sub">${esc(tr.note)}</span>` : ''}</td>
         <td><span class="route">${esc(branchName(tr.fromBranchId))}<span class="arrow">→</span>${esc(branchName(tr.toBranchId))}</span></td>
         <td>${esc(linesText(tr.lines))}</td><td>${chip(tr.status)}</td>
-        <td>${when(last.at)}<span class="sub">block #${last.block} · signed by ${esc(branchName(last.by))}</span></td>
+        <td>${when(last.at)}<span class="sub">${t('block #{n} · signed by {b}', { n: last.block, b: esc(branchName(last.by)) })}</span></td>
         <td><div class="actions">${actions(tr)}</div></td></tr>`;
     }).join('') || `<tr><td colspan="6" class="empty">${t('No transfers yet.')}</td></tr>`}
     </tbody></table></div></div>
@@ -419,14 +420,14 @@ views.transfers = async () => {
   <div class="card">
     <div class="card-head"><h2>${t('Shared ledger')}</h2><button class="btn sm" id="verifyBtn">${t('Re-verify chain')}</button></div>
     <div class="card-body" style="padding-bottom:0">
-      <div class="verify ${verify.valid ? 'ok' : 'bad'}"><strong>${verify.valid ? '✓ Chain valid' : '✗ Chain invalid'}</strong>
-        <span>${verify.blocks} blocks · every hash link and Ed25519 signature checked${verify.errors.length ? ' · ' + esc(verify.errors.join('; ')) : ''}</span></div>
+      <div class="verify ${verify.valid ? 'ok' : 'bad'}"><strong>${t(verify.valid ? '✓ Chain valid' : '✗ Chain invalid')}</strong>
+        <span>${t('{n} blocks · every hash link and Ed25519 signature checked', { n: verify.blocks })}${verify.errors.length ? ' · ' + esc(verify.errors.join('; ')) : ''}</span></div>
     </div>
     <div class="chain">${blocks.map((b) => `
       <div class="block">
         <div class="block-index">#${b.index}</div>
-        <div><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><strong>${esc(b.tx.type.replace('_', ' ').toLowerCase())}</strong>
-          <span class="muted">signed by ${esc(branchName(b.validator))} · ${when(b.timestamp)}</span></div>
+        <div><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><strong>${esc(t(b.tx.type.replace('_', ' ').toLowerCase()))}</strong>
+          <span class="muted">${t('signed by {b}', { b: esc(branchName(b.validator)) })} · ${when(b.timestamp)}</span></div>
           <div>${txSummary(b.tx)}</div>
           <div class="hashes mono"><span>hash ${esc(b.hash)}</span><span>prev ${esc(b.prevHash)}</span><span>sig ${esc(b.signature.slice(0, 44))}…</span></div>
         </div>
@@ -461,7 +462,7 @@ views.transfers.bind = (root) => {
 
 // ---------- live prices ----------
 const dirOf = (pct) => (pct > 0.05 ? 'up' : pct < -0.05 ? 'down' : 'flat');
-const pctText = (p) => `${p > 0.05 ? '▲' : p < -0.05 ? '▼' : '•'} ${Math.abs(p).toFixed(1)}%`;
+const pctText = (p) => `${p > 0.05 ? '▲' : p < -0.05 ? '▼' : '•'} ${digits(Math.abs(p).toFixed(1))}%`;
 const shortName = (n) => { const w = n.split(' '); return w[0].length < 4 && w[1] ? `${w[0]} ${w[1]}` : w[0]; };
 function spark(values, cls) {
   if (!values || values.length < 2) return '<span class="muted">—</span>';
@@ -482,7 +483,7 @@ views.prices = async () => {
   <section class="kpis" id="priceKpis"></section>
   <div class="card">
     <div class="card-head">
-      <div class="seg">${['all', ...cats].map((c) => `<button data-pcat="${esc(c)}" class="${state.priceCat === c ? 'on' : ''}">${c === 'all' ? 'All' : esc(c)}</button>`).join('')}</div>
+      <div class="seg">${['all', ...cats].map((c) => `<button data-pcat="${esc(c)}" class="${state.priceCat === c ? 'on' : ''}">${c === 'all' ? t('All') : esc(c)}</button>`).join('')}</div>
       <input id="priceSearch" type="search" placeholder="${t('Search ingredient')}" value="${esc(state.priceSearch)}" />
     </div>
     <div class="table-wrap"><table>
@@ -491,7 +492,7 @@ views.prices = async () => {
     </table></div>
   </div>
   <div class="card">
-    <div class="card-head"><h2>${t('Menu cost at live prices')}</h2><span class="muted">food cost = recipe × best trusted price</span></div>
+    <div class="card-head"><h2>${t('Menu cost at live prices')}</h2><span class="muted">${t('food cost = recipe × best trusted price')}</span></div>
     <div class="table-wrap"><table>
       <thead><tr><th>${t('Dish')}</th><th class="num">${t('Menu price')}</th><th class="num">${t('Food cost')}</th><th>${t('Food cost %')}</th><th class="num">${t('Margin per dish')}</th></tr></thead>
       <tbody id="menuCostRows"></tbody>
@@ -505,22 +506,22 @@ function paintPrices() {
   if (!snap || !rowsEl) return;
   const st = snap.status;
   const src = st.mode === 'http' ? `feed ${esc(st.url)}`
-    : LOCAL ? 'simulated market (the server version can connect a real supplier feed)'
-    : 'simulated market (connect a real feed with PRICE_FEED_URL)';
-  $('#priceSub').innerHTML = `Source: ${src} · ${st.running ? `updates every ${st.intervalMs / 1000}s` : 'paused'} · last update ${snap.at ? new Date(snap.at).toLocaleTimeString() : '—'}${st.error ? ` · <span class="up">${esc(st.error)}</span>` : ''}`;
-  $('#feedToggle').textContent = st.running ? 'Pause feed' : 'Resume feed';
+    : LOCAL ? t('simulated market (the server version can connect a real supplier feed)')
+    : t('simulated market (connect a real feed with PRICE_FEED_URL)');
+  $('#priceSub').innerHTML = `${t('Source:')} ${src} · ${st.running ? t('updates every {n}s', { n: st.intervalMs / 1000 }) : t('paused')} · ${t('last update')} ${snap.at ? digits(new Date(snap.at).toLocaleTimeString(LOCALES[currentLang] || 'en-GB', { numberingSystem: 'latn' })) : '—'}${st.error ? ` · <span class="up">${esc(st.error)}</span>` : ''}`;
+  $('#feedToggle').textContent = t(st.running ? 'Pause feed' : 'Resume feed');
 
   const ings = snap.ingredients.filter((i) => i.marketPrice != null);
   const sorted = [...ings].sort((a, b) => b.changePct - a.changePct);
   const up = ings.filter((i) => dirOf(i.changePct) === 'up').length;
   const down = ings.filter((i) => dirOf(i.changePct) === 'down').length;
   const avgFc = snap.menu.length ? snap.menu.reduce((s, m) => s + (m.foodCostPct || 0), 0) / snap.menu.length : 0;
-  const kpi = (label, value, sub, cls = '') => `<div class="card kpi"><div class="label">${label}</div><div class="value ${cls}">${value}</div><div class="sub">${sub}</div></div>`;
+  const kpi = (label, value, sub, cls = '') => `<div class="card kpi"><div class="label">${t(label)}</div><div class="value ${cls}">${value}</div><div class="sub">${sub}</div></div>`;
   $('#priceKpis').innerHTML = sorted.length ? [
-    kpi('Biggest increase', pctText(sorted[0].changePct), `${esc(sorted[0].name)} · last ${snap.windowMinutes} min`, dirOf(sorted[0].changePct)),
-    kpi('Biggest drop', pctText(sorted.at(-1).changePct), `${esc(sorted.at(-1).name)} · last ${snap.windowMinutes} min`, dirOf(sorted.at(-1).changePct)),
-    kpi('Rising / falling', `${up} / ${down}`, `of ${ings.length} priced ingredients`),
-    kpi('Avg. food cost', `${avgFc.toFixed(1)}%`, 'of menu price, at live prices', avgFc > 35 ? 'up' : ''),
+    kpi('Biggest increase', pctText(sorted[0].changePct), `${esc(sorted[0].name)} · ${t('last {n} min', { n: snap.windowMinutes })}`, dirOf(sorted[0].changePct)),
+    kpi('Biggest drop', pctText(sorted.at(-1).changePct), `${esc(sorted.at(-1).name)} · ${t('last {n} min', { n: snap.windowMinutes })}`, dirOf(sorted.at(-1).changePct)),
+    kpi('Rising / falling', `${up} / ${down}`, t('of {n} priced ingredients', { n: ings.length })),
+    kpi('Avg. food cost', `${avgFc.toFixed(1)}%`, t('of menu price, at live prices'), avgFc > 35 ? 'up' : ''),
   ].join('') : '';
 
   const q = state.priceSearch.toLowerCase();
@@ -530,8 +531,8 @@ function paintPrices() {
     const flash = prev != null && i.marketPrice != null && prev !== i.marketPrice ? (i.marketPrice > prev ? 'flash-up' : 'flash-down') : '';
     const d = dirOf(i.changePct);
     return `<tr>
-      <td><strong>${esc(i.name)}</strong><span class="sub">${esc(i.category)} · per ${esc(i.unit)}</span></td>
-      <td class="num ${flash}"><strong>${price(i.marketPrice)}</strong><span class="sub ${dirOf(i.tickPct)}">${i.marketPrice == null ? 'no supplier' : pctText(i.tickPct) + ' last tick'}</span></td>
+      <td><strong>${esc(i.name)}</strong><span class="sub">${esc(i.category)} · ${t('per {u}', { u: esc(t(i.unit)) })}</span></td>
+      <td class="num ${flash}"><strong>${price(i.marketPrice)}</strong><span class="sub ${dirOf(i.tickPct)}">${i.marketPrice == null ? t('no supplier') : `${pctText(i.tickPct)} ${t('last tick')}`}</span></td>
       <td>${spark(i.history, d)}</td>
       <td class="num ${d}">${i.marketPrice == null ? '—' : pctText(i.changePct)}</td>
       <td>${i.bestTrusted ? `${price(i.bestTrusted.price)}<span class="sub">${esc(i.bestTrusted.supplierName)}</span>` : `<span class="muted">${t('no trusted supplier')}</span>`}</td>
@@ -586,6 +587,12 @@ ROW_TEMPLATES.catalog = (c = {}) => `<div class="edit-row cat">
   ${typeBtn('data-del-row title="Remove item"', t('✕'), 'btn danger')}</div>`;
 
 const ORDER_CHANNELS = [['dine_in', 'Dine-in'], ['takeaway', 'Takeaway'], ['talabat', 'Talabat'], ['deliveroo', 'Deliveroo'], ['careem', 'Careem Food'], ['website', 'Website / app']];
+/** Why a purchase line looks like over-ordering (see src/ramadan.js overOrderWarnings). */
+function orderWarning(w) {
+  if (w.code === 'SPOILS') return t('lasts {d} days but keeps {s} – may spoil', { d: num(w.days, 0), s: w.shelfLifeDays });
+  if (w.code === 'PAST_RAMADAN') return t('lasts {d} days, Ramadan ends in {r} – demand drops after Eid', { d: num(w.days, 0), r: w.daysLeft });
+  return t('not used in any recipe sold recently');
+}
 const channelName = (id) => t(ORDER_CHANNELS.find(([c]) => c === id)?.[1] || id);
 
 function dishForm(m) {
@@ -623,7 +630,8 @@ function ingredientForm(i) {
     <label>${t('Name')}<input name="name" value="${esc(i?.name)}" required></label>
     <div class="row"><label>${t('Unit')}<input name="unit" list="unitList" value="${esc(i?.unit || 'kg')}" required></label>
     <label>${t('Category')}<input name="category" list="catList" value="${esc(i?.category)}" required></label></div>
-    <label>${t('Shelf life (days)')}<input name="shelfLifeDays" type="number" min="1" step="1" value="${i?.shelfLifeDays ?? 7}" required></label>
+    <div class="row"><label>${t('Shelf life (days)')}<input name="shelfLifeDays" type="number" min="1" step="1" value="${i?.shelfLifeDays ?? 7}" required></label>
+    <label>${t('Barcode (for scanning during counts)')}<input name="barcode" value="${esc(i?.barcode || '')}" inputmode="numeric" placeholder="${t('scan or type')}"></label></div>
     <datalist id="unitList">${UNITS.map((u) => `<option value="${u}">`).join('')}</datalist>
     <datalist id="catList">${cats.map((c) => `<option value="${esc(c)}">`).join('')}</datalist>
     ${i ? '' : `<p class="muted" style="margin:0">${t("Starts at 0 in every branch. Add it to a supplier's catalog to get a live price, and to a dish's recipe so orders use it.")}</p>`}
@@ -631,7 +639,7 @@ function ingredientForm(i) {
   async (d) => {
     await api(i ? 'PUT' : 'POST', i ? `/api/ingredients/${i.id}` : '/api/ingredients', { ...d, shelfLifeDays: Number(d.shelfLifeDays) });
     await refreshRefs();
-    toast(i ? 'Ingredient saved' : 'Ingredient added');
+    toast(t(i ? 'Ingredient saved' : 'Ingredient added'));
   });
 }
 
@@ -641,15 +649,17 @@ function supplierForm(s) {
     <label>${t('Contact')}<input name="contact" value="${esc(s?.contact)}" placeholder="email or phone"></label></div>
     <div class="row"><label>${t('Rating (0–5)')}<input name="rating" type="number" min="0" max="5" step="0.1" value="${s?.rating ?? 4}"></label>
     <label>${t('On-time delivery %')}<input name="onTime" type="number" min="0" max="100" step="1" value="${Math.round((s?.onTimeRate ?? 0.9) * 100)}"></label></div>
+    <div class="row"><label>${t('Legal name')}<input name="legalName" value="${esc(s?.legalName || '')}"></label>
+    <label>${t('Tax Registration Number (TRN)')}<input name="trn" value="${esc(s?.trn || '')}" inputmode="numeric" placeholder="${t('15 digits')}"></label></div>
     <label class="check"><input type="checkbox" name="trusted" ${s?.trusted ?? true ? 'checked' : ''}> ${t('Trusted supplier – allowed to receive purchase orders')}</label>
     <div class="edit-rows"><div class="edit-row cat edit-head"><span>${t('Catalog item')}</span><span>${t('List price')}</span><span>${t('Lead days')}</span><span>${t('Min order')}</span><span></span></div>
       <div class="edit-rows" data-rows="catalog">${(s?.catalog || []).map(ROW_TEMPLATES.catalog).join('')}</div>
       <div>${typeBtn('data-add-row="catalog"', t('+ Add catalog item'))}</div></div>
     ${modalFoot(s ? 'Save supplier' : 'Add supplier')}`,
   async (d, form) => {
-    const body = { name: d.name, contact: d.contact, rating: Number(d.rating), onTimeRate: Number(d.onTime) / 100, trusted: d.trusted === 'on', catalog: readRows(form, 'catalog') };
+    const body = { name: d.name, contact: d.contact, rating: Number(d.rating), onTimeRate: Number(d.onTime) / 100, trusted: d.trusted === 'on', catalog: readRows(form, 'catalog'), legalName: d.legalName, trn: d.trn };
     await api(s ? 'PUT' : 'POST', s ? `/api/suppliers/${s.id}` : '/api/suppliers', body);
-    toast(s ? 'Supplier saved' : 'Supplier added');
+    toast(t(s ? 'Supplier saved' : 'Supplier added'));
   }, { wide: true });
 }
 
@@ -670,7 +680,7 @@ const setupPanels = {
   async menu() {
     const snap = await api('GET', '/api/prices');
     const cost = Object.fromEntries(snap.menu.map((m) => [m.menuItemId, m]));
-    return `<div class="card"><div class="card-head"><h2>Menu &amp; recipes</h2>${typeBtn('data-act="add-dish"', t('Add dish'), 'btn primary')}</div>
+    return `<div class="card"><div class="card-head"><h2>${t('Menu & recipes')}</h2>${typeBtn('data-act="add-dish"', t('Add dish'), 'btn primary')}</div>
       <div class="table-wrap"><table><thead><tr><th>${t('Dish')}</th><th class="num">${t('Price')}</th><th>${t('Recipe (per portion)')}</th><th class="num">${t('Food cost')}</th><th></th></tr></thead><tbody>
       ${state.menu.map((m) => `<tr><td><strong>${esc(m.name)}</strong></td><td class="num">${price(m.price)}</td>
         <td>${esc(m.recipe.map((r) => `${r.qty} ${ingUnit(r.ingredientId)} ${ingName(r.ingredientId)}`).join(', '))}</td>
@@ -685,7 +695,7 @@ const setupPanels = {
       ${state.ingredients.map((i) => {
         const used = state.menu.filter((m) => m.recipe.some((r) => r.ingredientId === i.id)).length;
         const sup = suppliers.filter((s) => s.catalog.some((c) => c.ingredientId === i.id)).length;
-        return `<tr><td><strong>${esc(i.name)}</strong></td><td>${esc(i.unit)}</td><td>${esc(i.category)}</td><td class="num">${i.shelfLifeDays}d</td>
+        return `<tr><td><strong>${esc(i.name)}</strong></td><td>${esc(t(i.unit))}</td><td>${esc(i.category)}</td><td class="num">${i.shelfLifeDays}d</td>
           <td>${used} dish${used === 1 ? '' : 'es'}</td><td>${sup || `<span class="up">${t('none – no price')}</span>`}</td>
           <td><div class="actions">${typeBtn(`data-act="edit-ing" data-id="${i.id}"`, t('Edit'))}${typeBtn(`data-act="del-ing" data-id="${i.id}"`, t('Delete'), 'btn sm danger')}</div></td></tr>`;
       }).join('') || `<tr><td colspan="7" class="empty">${t('No ingredients yet.')}</td></tr>`}
@@ -734,7 +744,7 @@ const setupPanels = {
 };
 
 views.setup = async () => {
-  const tabs = [['menu', 'Menu & recipes'], ['ingredients', 'Ingredients'], ['suppliers', 'Suppliers'], ['branches', 'Branches'], ['business', 'Business & data']];
+  const tabs = [['menu', 'Menu & recipes'], ['ingredients', 'Ingredients'], ['suppliers', 'Suppliers'], ['branches', 'Branches'], ['business', 'Business & data']].map(([k, l]) => [k, t(l)]);
   return `
   <div class="page-head"><div><h1>${t('Setup')}</h1><p>${t('Everything here can be edited, so you can turn the demo into your own business. Changes save straight away and show up on every screen.')}</p></div><button type="button" class="btn primary" id="openProfile">${t('Edit restaurant profile')}</button></div>
   <div class="seg" style="overflow-x:auto;max-width:100%;justify-self:start">${tabs.map(([k, l]) => `<button data-stab="${k}" class="${state.setupTab === k ? 'on' : ''}">${l}</button>`).join('')}</div>
@@ -835,7 +845,8 @@ async function render() {
   document.body.classList.remove('nav-open');
   document.body.classList.toggle('setup-mode', state.view === 'wizard' && !state.profile?.setupComplete);
   try {
-    root.innerHTML = await views[state.view]();
+    root.innerHTML = tipBanner(state.view) + (await views[state.view]());
+    bindTip(root);
     views[state.view].bind?.(root);
   } catch (e) {
     root.innerHTML = `<div class="card empty">${t('Could not load')}: ${esc(e.message)}</div>`;

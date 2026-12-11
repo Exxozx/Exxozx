@@ -7,6 +7,7 @@
 const { DAY_MS, round } = require('./util');
 
 const USAGE_WINDOW_DAYS = 14;
+const NO_RECIPE_PORTIONS = 9999;
 
 /** Ingredient quantities consumed by an order of menu items. */
 function consumptionFor(menu, items) {
@@ -71,14 +72,14 @@ function roundQty(qty, unit, minOrderQty = 0) {
  * Full inventory report for one branch.
  * @param ctx { db, branchId, now, incoming: {ingredientId: qty} }
  */
-function branchReport({ db, branchId, now, incoming = {} }) {
+function branchReport({ db, branchId, now, incoming = {}, demandFactor = 1 }) {
   const branch = db.branches.find((b) => b.id === branchId);
   const usage = dailyUsage(db.orders, branchId, now);
   const stock = db.stock[branchId] || {};
 
   return db.ingredients.map((ing) => {
     const qty = stock[ing.id] || 0;
-    const avg = usage[ing.id] || 0;
+    const avg = (usage[ing.id] || 0) * demandFactor; // e.g. Ramadan uplift
     const best = bestSupplier(db.suppliers, ing.id);
     const leadTimeDays = best ? best.item.leadTimeDays : 3;
     const d = thresholdDays({ leadTimeDays, shelfLifeDays: ing.shelfLifeDays, settings: branch.settings });
@@ -168,6 +169,8 @@ function transferSuggestions(reports) {
 /** How many portions of each dish can be produced from current stock. */
 function menuAvailability(menu, stock) {
   return menu.map((dish) => {
+    // imported dishes may not have a recipe yet: they can be sold, but stock isn't tracked for them
+    if (!dish.recipe?.length) return { menuItemId: dish.id, name: dish.name, price: dish.price, portions: NO_RECIPE_PORTIONS, noRecipe: true };
     const portions = Math.min(
       ...dish.recipe.map((r) => Math.floor(((stock[r.ingredientId] || 0) + 1e-9) / r.qty))
     );

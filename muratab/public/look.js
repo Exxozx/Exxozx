@@ -23,9 +23,25 @@ async function setPref(key, value) {
   render();
 }
 
+/** The restaurant's default language. Each person can still pick their own in the top bar. */
 function langSeg() {
+  const numerals = deviceSettings().numerals || 'latn';
   return `<div class="seg" role="radiogroup" aria-label="${t('Language')}">${Object.entries(LANGUAGE_NAMES).map(([v, l]) =>
-    `<button type="button" role="radio" lang="${v}" aria-checked="${state.prefs.language === v}" data-look-lang="${v}" class="${state.prefs.language === v ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+    `<button type="button" role="radio" lang="${v}" aria-checked="${state.prefs.language === v}" data-look-lang="${v}" class="${state.prefs.language === v ? 'on' : ''}">${l}</button>`).join('')}</div>
+    ${NATIVE_DIGITS[currentLang] ? `<div class="seg" role="radiogroup" aria-label="${t('Numbers')}">${[['latn', '123'], ['native', NATIVE_DIGITS[currentLang].slice(1, 4)]].map(([v, l]) =>
+      `<button type="button" role="radio" aria-checked="${numerals === v}" data-numerals="${v}" class="${numerals === v ? 'on' : ''}">${l}</button>`).join('')}</div>` : ''}
+    <span class="sub muted">${t('Staff can choose their own language from the top bar on their device.')}</span>`;
+}
+async function setRestaurantLanguage(lang) {
+  setDeviceSetting('language', null); // follow the new default on this device
+  await savePrefs({ language: lang });
+}
+function bindNumerals(root) {
+  root.querySelectorAll('[data-numerals]').forEach((b) => b.addEventListener('click', () => {
+    setDeviceSetting('numerals', b.dataset.numerals);
+    state.prefs = applyPrefs(state.prefs);
+    if ($('#modal').open) repaintLook(); else render();
+  }));
 }
 
 function venueGallery(name = 'venue') {
@@ -78,7 +94,8 @@ function bindLookPanel(form) {
     repaintLook();
   }));
   form.querySelectorAll('[data-look-theme]').forEach((b) => b.addEventListener('click', async () => { await savePrefs({ theme: b.dataset.lookTheme }); repaintLook(); }));
-  form.querySelectorAll('[data-look-lang]').forEach((b) => b.addEventListener('click', async () => { await savePrefs({ language: b.dataset.lookLang }); repaintLook(); }));
+  form.querySelectorAll('[data-look-lang]').forEach((b) => b.addEventListener('click', async () => { await setRestaurantLanguage(b.dataset.lookLang); repaintLook(); }));
+  bindNumerals(form);
   const color = $('#brandColor', form);
   color?.addEventListener('input', () => { state.prefs = { ...state.prefs, brandColor: color.value }; applyLook(); });
   color?.addEventListener('change', async () => { await savePrefs({ brandColor: color.value }); repaintLook(); });

@@ -47,6 +47,12 @@ const MENU = [
 
 const cat = (ingredientId, unitPrice, leadTimeDays, minOrderQty = 0) => ({ ingredientId, unitPrice, leadTimeDays, minOrderQty });
 
+// Demo TRNs (15 digits, made up for the sample data) and EAN-13 style barcodes for counting.
+const SUPPLIER_TAX = {
+  'gulf-fresh': ['100512345600003', 'Gulf Fresh Produce Trading LLC'], 'prime-meats': ['100623456700003', 'Prime Meats Co. LLC'],
+  'ocean-catch': ['100734567800003', 'Ocean Catch Seafood LLC'], 'al-noor-dairy': ['100845678900003', 'Al Noor Dairy Products LLC'],
+  'dry-goods': ['100956789000003', 'Emirates Dry Goods Wholesale LLC'], quickcheap: ['', ''],
+};
 const SUPPLIERS = [
   { id: 'gulf-fresh', name: 'Gulf Fresh Produce', trusted: true, rating: 4.8, onTimeRate: 0.97,
     contact: 'orders@gulffresh.example', catalog: [cat('lettuce', 9, 1, 2), cat('tomato', 6, 1, 5), cat('onion', 3.5, 1, 5), cat('potato', 3, 1, 10)] },
@@ -165,6 +171,8 @@ function buildSeedData(now) {
           total,
           consumption: consumptionFor(MENU, items),
           source: 'pos-history',
+          // each history entry is one service period's POS batch; this is how many real orders it stands for
+          covers: Math.max(1, Math.round(items.reduce((s, i) => s + i.qty, 0) / 2.6)),
         });
       }
     }
@@ -194,6 +202,7 @@ function buildSeedData(now) {
       phone: '+971 4 555 0100',
       email: 'hello@saffronandsalt.example',
       preferences: { theme: 'system', accent: 'teal', language: 'en' },
+      tax: { trn: '100234567800003', legalName: 'Saffron & Salt Restaurants LLC', city: 'Dubai', asp: '' },
     },
     equipment: EQUIPMENT.map(([name, category, counts, minimum], i) => ({
       id: `eq-${i + 1}`, name, category, minimum,
@@ -202,11 +211,13 @@ function buildSeedData(now) {
     channels: CHANNEL_SETUP,
     integrationLog: [],
     branches,
-    ingredients: INGREDIENTS,
+    ingredients: INGREDIENTS.map((i, k) => ({ ...i, barcode: `62910000${String(1000 + k * 37).padStart(5, '0')}` })),
     menu: MENU,
-    suppliers: SUPPLIERS,
+    suppliers: SUPPLIERS.map((x) => ({ ...x, trn: SUPPLIER_TAX[x.id]?.[0] || '', legalName: SUPPLIER_TAX[x.id]?.[1] || '' })),
     stock,
     orders,
+    invoices: [],
+    countLog: [],
     adjustments: [],
     purchaseOrders: [],
     chain: [],

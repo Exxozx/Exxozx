@@ -8,7 +8,7 @@
   <meta name="description" content="Muratab (مرتب, “neat”) – inventory, suppliers, live prices and branch transfers for restaurants and chains." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=Noto+Kufi+Arabic:wght@600;700&family=Noto+Sans+Arabic:wght@400;500;600;700&display=swap" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=Noto+Kufi+Arabic:wght@600;700&family=Noto+Sans+Arabic:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;600&display=swap" />
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%230f766e'/><path d='M8 11h16M8 16h16M8 21h10' stroke='white' stroke-width='3' stroke-linecap='round'/></svg>" />
   <link rel="stylesheet" href="styles.css" />
 </head>
@@ -25,11 +25,15 @@
         <div class="nav-group"><span class="nav-label" data-i18n="Stock & supply">Stock &amp; supply</span>
         <button type="button" class="nav-item" data-view="dashboard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19a8 8 0 1 1 16 0"/><path d="M12 19l4-6"/><circle cx="12" cy="19" r="1"/></svg><span data-i18n="Stock">Stock</span></button>
         <button type="button" class="nav-item" data-view="inventory"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7l9-4 9 4-9 4z"/><path d="M3 7v10l9 4 9-4V7"/><path d="M12 11v10"/></svg><span data-i18n="Inventory">Inventory</span></button>
+        <button type="button" class="nav-item" data-view="count"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2"/><path d="M8 8v8M11 8v8M14 8v8M17 8v8"/></svg><span data-i18n="Stock count">Stock count</span></button>
         <button type="button" class="nav-item" data-view="suppliers"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h11v10H3z"/><path d="M14 9h4l3 3v4h-7"/><circle cx="7" cy="18" r="2"/><circle cx="17" cy="18" r="2"/></svg><span data-i18n="Suppliers">Suppliers</span></button>
+        <button type="button" class="nav-item" data-view="invoices"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h8l4 4v14H7z"/><path d="M15 3v4h4"/><path d="M10 12h6M10 16h4"/></svg><span data-i18n="Invoices">Invoices</span></button>
         <button type="button" class="nav-item" data-view="transfers"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h13l-3-3"/><path d="M20 16H7l3 3"/></svg><span data-i18n="Transfers">Transfers</span></button>
         </div>
         <div class="nav-group"><span class="nav-label" data-i18n="Insights">Insights</span>
         <button type="button" class="nav-item" data-view="prices"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg><span data-i18n="Live prices">Live prices</span></button>
+        <button type="button" class="nav-item" data-view="profit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18"/><path d="M17 7H9.5a3 3 0 0 0 0 6h5a3 3 0 0 1 0 6H6"/></svg><span data-i18n="Profit">Profit</span></button>
+        <button type="button" class="nav-item" data-view="ramadan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4a8 8 0 1 0 5 12A7 7 0 0 1 15 4z"/><path d="M18 3l.6 1.4L20 5l-1.4.6L18 7l-.6-1.4L16 5l1.4-.6z"/></svg><span data-i18n="Ramadan">Ramadan</span></button>
         </div>
       </nav>
       <div class="side-foot">
@@ -50,7 +54,10 @@
         <button class="live-pill" id="livePill" type="button" title="Live price feed">
           <span class="dot"></span><span id="liveText">Connecting…</span>
         </button>
-        <button class="btn sm lang-toggle" id="langToggle" type="button" lang="ar" title="Language / اللغة"><span data-i18n="العربية">العربية</span></button>
+        <select id="langSelect" class="lang-select" aria-label="Language / اللغة">
+          <option value="en">English</option><option value="ar" lang="ar">العربية</option><option value="hi" lang="hi">हिन्दी</option><option value="ur" lang="ur">اردو</option><option value="tl">Tagalog</option>
+        </select>
+        <button type="button" class="btn sm help-btn" id="helpBtn" aria-label="Help"><span aria-hidden="true">?</span><span class="help-label" data-i18n="Help">Help</span></button>
       </header>
       <main id="view" aria-live="polite"></main>
     </div>
@@ -60,7 +67,7 @@
     <button type="button" class="nav-item" data-view="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg><span data-i18n="Home">Home</span></button>
     <button type="button" class="nav-item" data-view="orders"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/></svg><span data-i18n="Orders">Orders</span></button>
     <button type="button" class="nav-item" data-view="dashboard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19a8 8 0 1 1 16 0"/><path d="M12 19l4-6"/><circle cx="12" cy="19" r="1"/></svg><span data-i18n="Stock">Stock</span></button>
-    <button type="button" class="nav-item" data-view="prices"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg><span data-i18n="Live prices">Live prices</span></button>
+    <button type="button" class="nav-item" data-view="count"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2"/><path d="M8 8v8M11 8v8M14 8v8M17 8v8"/></svg><span data-i18n="Count">Count</span></button>
     <button type="button" class="nav-item" id="moreBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg><span data-i18n="More">More</span></button>
   </nav>
 
@@ -69,11 +76,17 @@
 
   <script src="i18n.js"></script>
   <script src="i18n-ar.js"></script>
+  <script src="i18n-staff.js"></script>
   <script src="themes.js"></script>
   <script src="app.js"></script>
   <script src="home.js"></script>
   <script src="look.js"></script>
   <script src="wizard.js"></script>
+  <script src="importer.js"></script>
+  <script src="count.js"></script>
+  <script src="insights.js"></script>
+  <script src="invoices.js"></script>
+  <script src="help.js"></script>
   <script src="preview.js"></script>
   <script src="orders.js"></script>
   <script src="main.js"></script>

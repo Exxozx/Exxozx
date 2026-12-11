@@ -91,6 +91,38 @@ function buildRoutes(app) {
   on('POST', '/api/integrations/:channel/menu', ({ p }) => app.hub.pushMenu(p.channel));
   on('GET', '/api/integrations/log', ({ q }) => app.hub.integrationLog({ channel: q.get('channel') }));
 
+  // Ramadan mode
+  on('GET', '/api/ramadan', () => app.ramadanStatus());
+  on('PATCH', '/api/ramadan', ({ body }) => app.updateRamadan(body));
+  on('GET', '/api/branches/:id/ramadan', ({ p }) => app.ramadanPlan(p.id));
+  on('GET', '/api/cities', () => app.cities());
+
+  // stock counts
+  on('POST', '/api/branches/:id/counts', ({ p, body }) => app.submitCount(p.id, body));
+
+  // true profit per channel
+  on('GET', '/api/profit', () => app.profitReport());
+  on('PATCH', '/api/profit/costs', ({ body }) => app.updateChannelCosts(body));
+
+  // supplier e-invoices
+  on('GET', '/api/einvoicing', () => app.einvoiceReadiness());
+  on('PATCH', '/api/einvoicing/tax', ({ body }) => app.updateTax(body));
+  on('GET', '/api/invoices', () => app.listInvoices());
+  on('POST', '/api/invoices', ({ body }) => app.createInvoice(body));
+  on('POST', '/api/invoices/import', ({ body }) => app.importInvoiceXml(body.xml));
+  on('POST', '/api/invoices/simulate', ({ body }) => app.simulateSupplierInvoice(body.poId, body));
+  on('POST', '/api/invoices/:id/:status', ({ p }) => app.setInvoiceStatus(p.id, p.status));
+  on('GET', '/api/invoices/:id/xml', ({ p }) => app.invoiceXml(p.id));
+
+  // quick setup imports
+  on('POST', '/api/import/menu', ({ body }) => app.importMenu(body));
+  on('POST', '/api/import/ingredients', ({ body }) => app.importIngredients(body));
+  on('POST', '/api/import/menu-photo', ({ body }) => app.readMenuPhoto(body));
+  on('POST', '/api/import/csv', ({ body }) => app.parseCSV(body.text));
+
+  // help & support
+  on('GET', '/api/support', () => app.support());
+
   on('GET', '/api/ledger', () => app.ledgerBlocks());
   on('GET', '/api/ledger/verify', () => app.verifyLedger());
   return routes;
@@ -108,7 +140,7 @@ function createRouter(app) {
       return { status: 200, data: await r.handler({ p, q: u.searchParams, body: body || {}, headers }) };
     } catch (err) {
       const status = err.status || 500;
-      if (status >= 500) console.error(err);
+      if (status >= 500 && status !== 501) console.error(err); // 501 = feature not available in this build
       return { status, data: { error: err.message, ...(err.details || {}) } };
     }
   };

@@ -8,6 +8,10 @@ const { defaultStorage } = require('./storage');
 const { createOrderHub } = require('./orders');
 const { createProfileService, VENUES } = require('./profile');
 const { CHANNELS, DEFAULT_CHANNEL_CONFIG, simulatedTransport } = require('./integrations');
+const ramadan = require('./ramadan');
+const profit = require('./profit');
+const einv = require('./einvoice');
+const menuImport = require('./menuimport');
 
 const OPEN_PO = ['draft', 'sent'];
 
@@ -22,6 +26,8 @@ function createApp({
   transport = simulatedTransport, // how platform calls (Talabat etc.) are sent; the server passes a real one
   webhookSecrets = {}, // per-channel shared secrets the server checks on incoming webhooks
   rand = Math.random,
+  menuPhotoReader = null, // async (dataUrl) -> rows; the server sets this up when ANTHROPIC_API_KEY is present
+  support = {}, // { whatsapp: '+9715…', hours: '…' } – the platform's support line
 } = {}) {
   let db;
   let keys;
@@ -85,6 +91,13 @@ function createApp({
     if (dr.status === 'accepted') hub.transition(dr.id, 'ready');
     hub.simulateExternal('talabat', 'downtown');
     hub.simulateExternal('talabat', 'marina');
+    // supplier e-invoices: one that matches its delivery, one with a price change to review
+    for (const [sid, ing, qty, change] of [['gulf-fresh', 'tomato', 30, false], ['prime-meats', 'chicken-breast', 15, true]]) {
+      const p = createPurchaseOrder({ branchId: 'marina', supplierId: sid, lines: [{ ingredientId: ing, qty }] });
+      sendPurchaseOrder(p.id);
+      receivePurchaseOrder(p.id);
+      simulateSupplierInvoice(p.id, { withPriceChange: change });
+    }
   }
 
   // ---------- lookups ----------
@@ -150,7 +163,54 @@ function createApp({
 
   function inventory(branchId) {
     branch(branchId);
-    return inv.branchReport({ db, branchId, now: now(), incoming: incomingFor(branchId) });
+    const rs = ramadanStatus();
+    return inv.branchReport({ db, branchId, now: now(), incoming: incomingFor(branchId), demandFactor: rs.active ? rs.settings.uplift : 1 });
+  }
+
+  // ---------- Ramadan mode ----------
+  const ramadanStatus = () => ramadan.status(db.profile?.ramadan, now());
+
+  function updateRamadan(body = {}) {
+    const cur = { ...ramadan.DEFAULTS(), ...(db.profile.ramadan || {}) };
+    if (body.mode !== undefined) { assert(['auto', 'on', 'off'].includes(body.mode), 400, 'Unknown Ramadan mode'); cur.mode = body.mode; }
+    if (body.city !== undefined) { assert(ramadan.CITIES[body.city], 400, 'Unknown city'); cur.city = body.city; }
+    if (body.uplift !== undefined) cur.uplift = round(number(body.uplift, 'Ramadan demand', { min: 0.5, max: 3 }), 2);
+    if (body.shares) {
+      for (const k of Object.keys(cur.shares)) if (body.shares[k] !== undefined) cur.shares[k] = number(body.shares[k], 'Share', { min: 0, max: 1 });
+    }
+    for (const k of ['startOverride', 'endOverride']) {
+      if (body[k] !== undefined) {
+        assert(body[k] === '' || /^\d{4}-\d{2}-\d{2}$/.test(body[k]), 400, 'Dates must look like 2027-02-08');
+        cur[k] = body[k];
+      }
+    }
+    db.profile.ramadan = cur;
+    save();
+    return ramadanStatus();
+  }
+
+  function ramadanPlan(branchId) {
+    branch(branchId);
+    const st = ramadanStatus();
+    return { status: st, plan: ramadan.plan({ st, menu: db.menu, orders: db.orders, branchId, stock: stockOf(branchId), nowMs: now() }) };
+  }
+
+  /** Purchase lines that would likely spoil, or outlast Ramadan's extra demand. */
+  function withWarnings(po) {
+    if (!OPEN_PO.includes(po.status)) return po;
+    const st = ramadanStatus();
+    const rows = new Map(inventory(po.branchId).map((r) => [r.ingredientId, r]));
+    return {
+      ...po,
+      lines: po.lines.map((l) => {
+        const r = rows.get(l.ingredientId);
+        const ing = db.ingredients.find((i) => i.id === l.ingredientId);
+        if (!r || !ing) return l;
+        // this PO is already inside r.incoming, so don't count it twice
+        const w = ramadan.overOrderWarnings({ qty: l.qty, onHand: r.qty, incoming: Math.max(0, r.incoming - l.qty), usage: r.avgDailyUsage, shelfLifeDays: ing.shelfLifeDays, st });
+        return w.length ? { ...l, warnings: w } : l;
+      }),
+    };
   }
 
   function adjustStock(branchId, { ingredientId, countedQty, delta, reason = 'manual' }) {
@@ -234,7 +294,7 @@ function createApp({
         bySupplier.get(r.supplier.id).push({ ingredientId: r.ingredientId, qty: r.recommendedOrderQty });
       }
     }
-    return [...bySupplier].map(([supplierId, lines]) => createPurchaseOrder({ branchId, supplierId, lines, auto: true }));
+    return [...bySupplier].map(([supplierId, lines]) => withWarnings(createPurchaseOrder({ branchId, supplierId, lines, auto: true })));
   }
 
   /**
@@ -276,7 +336,7 @@ function createApp({
   }
 
   function listPurchaseOrders(branchId) {
-    return db.purchaseOrders.filter((p) => !branchId || p.branchId === branchId).slice().reverse();
+    return db.purchaseOrders.filter((p) => !branchId || p.branchId === branchId).slice().reverse().map(withWarnings);
   }
 
   // ---------- inter-branch transfers (on the ledger) ----------
@@ -404,6 +464,13 @@ function createApp({
       category: text(body.category, 'Category', { max: 40 }),
       shelfLifeDays: number(body.shelfLifeDays, 'Shelf life (days)', { min: 0, gt: true }),
     };
+    if (body.barcode !== undefined) {
+      const code = String(body.barcode || '').replace(/\s/g, '');
+      assert(code === '' || /^[\w-]{4,64}$/.test(code), 400, 'Barcode can only contain letters, digits and dashes');
+      const clash = code && db.ingredients.find((i) => i.barcode === code && i.id !== id);
+      assert(!clash, 409, `That barcode already belongs to ${clash?.name}`);
+      data.barcode = code;
+    }
     if (id) {
       const ing = find404(db.ingredients, id, 'ingredient');
       Object.assign(ing, data);
@@ -432,7 +499,9 @@ function createApp({
   }
 
   function cleanRecipe(recipe) {
-    assert(Array.isArray(recipe) && recipe.length > 0, 400, 'A dish needs at least one ingredient in its recipe');
+    // A recipe can be empty for now (e.g. a dish imported from a spreadsheet); stock just isn't tracked for it until one is added.
+    if (recipe === undefined || recipe === null) return [];
+    assert(Array.isArray(recipe), 400, 'Recipe must be a list');
     const merged = new Map();
     for (const r of recipe) {
       ingredient(r.ingredientId);
@@ -512,7 +581,10 @@ function createApp({
       onTimeRate: round(number(body.onTimeRate ?? 0.9, 'On-time rate', { max: 1 }), 3),
       trusted: Boolean(body.trusted),
       catalog: cleanCatalog(body.catalog, existing?.catalog),
+      trn: einv.cleanTRN(body.trn ?? existing?.trn ?? ''),
+      legalName: text(body.legalName ?? existing?.legalName ?? '', 'Legal name', { required: false, max: 120 }),
     };
+    assert(data.trn === '' || einv.validTRN(data.trn), 400, 'A supplier TRN has 15 digits');
     if (existing) {
       Object.assign(existing, data);
       save();
@@ -688,6 +760,227 @@ function createApp({
     },
   });
 
+  // ---------- stock counts (phone counting screen, works offline) ----------
+  /** Apply a whole count in one go. `countId` makes retries after a lost connection safe. */
+  function submitCount(branchId, { countId, counts, countedAt, countedBy } = {}) {
+    branch(branchId);
+    assert(Array.isArray(counts) && counts.length > 0, 400, 'Nothing was counted');
+    db.countLog ||= [];
+    const done = countId && db.countLog.find((c) => c.countId === countId);
+    if (done) return { ...done, duplicate: true };
+    const stock = stockOf(branchId);
+    const lines = counts.map((c) => {
+      ingredient(c.ingredientId);
+      const after = round(number(c.countedQty, 'Counted quantity'), 3);
+      const before = stock[c.ingredientId] || 0;
+      stock[c.ingredientId] = after;
+      db.adjustments.push({ id: uid('adj'), branchId, ingredientId: c.ingredientId, before, after, reason: 'stock count', at: countedAt || iso(), by: countedBy || '' });
+      return { ingredientId: c.ingredientId, before: round(before, 3), after, difference: round(after - before, 3) };
+    });
+    const entry = { countId: countId || uid('cnt'), branchId, at: iso(), countedAt: countedAt || iso(), countedBy: countedBy || '', lines: lines.length, changed: lines.filter((l) => l.difference !== 0).length };
+    db.countLog.push(entry);
+    if (db.countLog.length > 200) db.countLog.splice(0, db.countLog.length - 200);
+    hub.syncAvailability(branchId);
+    save();
+    return { ...entry, details: lines };
+  }
+
+  // ---------- true profit per channel ----------
+  function profitReport() {
+    const snap = feed.snapshot();
+    const bestPrice = Object.fromEntries(snap.ingredients.map((i) => [i.ingredientId, i.bestTrusted?.price ?? i.marketPrice ?? 0]));
+    return profit.report({ menu: db.menu, channels: db.channels, channelList: Object.values(CHANNELS), orders: db.orders, menuCosts: snap.menu, bestPrice, nowMs: now() });
+  }
+
+  function updateChannelCosts(body = {}) {
+    for (const [id, c] of Object.entries(body)) {
+      assert(CHANNELS[id], 400, `Unknown channel: ${id}`);
+      const cur = { ...profit.costsFor(db.channels, id) };
+      for (const [k, [min, max]] of Object.entries(profit.COST_FIELDS)) {
+        if (c[k] !== undefined) cur[k] = round(number(c[k], k, { min, max }), 2);
+      }
+      (db.channels[id] ||= {}).costs = cur;
+    }
+    save();
+    return profitReport();
+  }
+
+  // ---------- supplier e-invoices (UAE e-invoicing readiness) ----------
+  const invoices = () => (db.invoices ||= []);
+  const taxDetails = () => (db.profile.tax ||= { trn: '', legalName: '', city: '', asp: '' });
+
+  function updateTax(body = {}) {
+    const tax = taxDetails();
+    if (body.trn !== undefined) {
+      const trn = einv.cleanTRN(body.trn);
+      assert(trn === '' || einv.validTRN(trn), 400, 'A UAE TRN has 15 digits');
+      tax.trn = trn;
+    }
+    for (const [k, label, max] of [['legalName', 'Legal name', 120], ['city', 'City', 60], ['asp', 'Accredited Service Provider', 80]]) {
+      if (body[k] !== undefined) tax[k] = text(body[k], label, { required: false, max });
+    }
+    save();
+    return einvoiceReadiness();
+  }
+
+  function buyerParty() {
+    const tax = taxDetails();
+    return { name: db.meta.chainName, legalName: tax.legalName || db.meta.chainName, trn: tax.trn, city: tax.city };
+  }
+
+  function supplierParty(s) {
+    return { name: s.name, legalName: s.legalName || s.name, trn: s.trn || '', city: s.city || '' };
+  }
+
+  function invoiceFromParsed(parsed, source) {
+    const po = parsed.poNumber ? db.purchaseOrders.find((p) => p.id === parsed.poNumber || p.confirmation === parsed.poNumber) : null;
+    const sup = db.suppliers.find((s) => (parsed.supplier.trn && s.trn === parsed.supplier.trn) || s.id === po?.supplierId);
+    const lines = parsed.lines.map((l) => {
+      const ing = l.ingredientId && db.ingredients.find((i) => i.id === l.ingredientId);
+      const byName = !ing && db.ingredients.find((i) => i.name.toLowerCase() === String(l.description).toLowerCase());
+      return { ...l, ingredientId: (ing || byName)?.id || null, qty: round(l.qty, 3), unitPrice: round(l.unitPrice, 4), vatRate: l.vatRate ?? einv.VAT_RATE };
+    });
+    const inv = {
+      id: uid('inv'), source, receivedAt: iso(), status: 'received',
+      invoiceNumber: parsed.invoiceNumber, issueDate: parsed.issueDate, dueDate: parsed.dueDate || '', currency: parsed.currency || db.meta.currency,
+      supplierId: sup?.id || null, supplier: { ...parsed.supplier, name: parsed.supplier.name || sup?.name || '' },
+      buyer: parsed.buyer?.trn ? parsed.buyer : buyerParty(), poId: po?.id || null, branchId: po?.branchId || null,
+      lines, declaredTotal: parsed.declaredTotal ?? null,
+    };
+    assert(!invoices().some((x) => x.invoiceNumber === inv.invoiceNumber && x.supplier.trn === inv.supplier.trn && inv.invoiceNumber), 409, `Invoice ${inv.invoiceNumber} from this supplier is already recorded`);
+    return checkInvoice(inv);
+  }
+
+  function checkInvoice(inv) {
+    inv.totals = einv.totals(inv.lines);
+    inv.errors = einv.validate(inv);
+    inv.match = einv.match(inv, db.purchaseOrders.find((p) => p.id === inv.poId));
+    if (!['approved', 'paid'].includes(inv.status)) inv.status = inv.errors.length ? 'invalid' : inv.match.status === 'matched' ? 'matched' : 'discrepancy';
+    return inv;
+  }
+
+  /** Record an invoice typed in by hand (or pre-filled from a purchase order). */
+  function createInvoice({ poId, supplierId, invoiceNumber, issueDate, dueDate, lines } = {}) {
+    const po = poId ? purchaseOrder(poId) : null;
+    const sup = supplier(po?.supplierId || supplierId);
+    const inLines = lines || po?.lines.map((l) => ({ ingredientId: l.ingredientId, qty: l.qty, unitPrice: l.unitPrice })) || [];
+    const parsed = {
+      invoiceNumber: text(invoiceNumber, 'Invoice number', { max: 40 }), issueDate: issueDate || iso().slice(0, 10), dueDate,
+      currency: db.meta.currency, poNumber: po?.id, supplier: supplierParty(sup), buyer: buyerParty(),
+      lines: inLines.map((l) => {
+        const ing = db.ingredients.find((i) => i.id === l.ingredientId);
+        return { description: l.description || ing?.name || l.ingredientId, ingredientId: l.ingredientId || null, qty: number(l.qty, 'Quantity', { gt: true }), unitPrice: number(l.unitPrice, 'Unit price'), vatRate: l.vatRate ?? einv.VAT_RATE, unitCode: einv.UNIT_CODES[ing?.unit] || 'C62' };
+      }),
+    };
+    const inv = invoiceFromParsed(parsed, 'manual');
+    inv.supplierId = sup.id;
+    invoices().push(inv);
+    save();
+    return inv;
+  }
+
+  /** Import a PINT AE / UBL e-invoice XML (as delivered by an Accredited Service Provider). */
+  function importInvoiceXml(xml, source = 'xml') {
+    assert(typeof xml === 'string' && xml.length < 2_000_000, 400, 'Paste or upload the invoice XML');
+    const inv = invoiceFromParsed(einv.fromUBL(xml), source);
+    inv.xml = xml;
+    invoices().push(inv);
+    save();
+    return inv;
+  }
+
+  /** Prototype stand-in for an ASP delivery: the supplier "sends" a PINT AE invoice for a delivered PO. */
+  function simulateSupplierInvoice(poId, { withPriceChange = false } = {}) {
+    const po = purchaseOrder(poId);
+    const sup = supplier(po.supplierId);
+    const xml = einv.toUBL({
+      invoiceNumber: `${sup.id.slice(0, 3).toUpperCase()}-${String(Math.floor(rand() * 90000) + 10000)}`, issueDate: iso().slice(0, 10),
+      currency: db.meta.currency, poNumber: po.id, supplier: supplierParty(sup), buyer: buyerParty(),
+      lines: po.lines.map((l, i) => {
+        const ing = db.ingredients.find((x) => x.id === l.ingredientId);
+        return { description: ing?.name || l.ingredientId, ingredientId: l.ingredientId, qty: l.qty, unitPrice: withPriceChange && i === 0 ? round(l.unitPrice * 1.08, 2) : l.unitPrice, unitCode: einv.UNIT_CODES[ing?.unit] || 'C62' };
+      }),
+    });
+    return importInvoiceXml(xml, 'asp-simulated');
+  }
+
+  function invoice(id) {
+    const i = invoices().find((x) => x.id === id);
+    assert(i, 404, `Unknown invoice: ${id}`);
+    return i;
+  }
+
+  function setInvoiceStatus(id, status) {
+    const inv = invoice(id);
+    assert(['approved', 'paid'].includes(status), 400, 'Unknown status');
+    if (status === 'approved') assert(!einv.validate(inv).length, 409, 'Fix the invoice problems before approving it');
+    if (status === 'paid') assert(inv.status === 'approved', 409, 'Approve the invoice before marking it paid');
+    inv.status = status;
+    inv[`${status}At`] = iso();
+    save();
+    return inv;
+  }
+
+  function invoiceXml(id) {
+    const inv = invoice(id);
+    return { xml: inv.xml || einv.toUBL(inv) };
+  }
+
+  function listInvoices() {
+    return invoices().slice().reverse().map((i) => checkInvoice(i));
+  }
+
+  function einvoiceReadiness() {
+    const tax = taxDetails();
+    const used = new Set(db.purchaseOrders.map((p) => p.supplierId));
+    const sups = db.suppliers.filter((s) => s.trusted || used.has(s.id));
+    const checks = [
+      { id: 'trn', ok: einv.validTRN(tax.trn), text: 'Your restaurant’s 15-digit TRN' },
+      { id: 'legal', ok: Boolean(tax.legalName), text: 'Your legal name as registered with the Federal Tax Authority' },
+      { id: 'suppliers', ok: sups.length > 0 && sups.every((s) => einv.validTRN(s.trn)), text: 'A TRN for every supplier you buy from', detail: sups.filter((s) => !einv.validTRN(s.trn)).map((s) => s.name) },
+      { id: 'asp', ok: Boolean(tax.asp), text: 'An Accredited Service Provider (ASP) chosen' },
+      { id: 'structured', ok: true, text: 'Supplier invoices stored as structured data, matched to purchase orders' },
+    ];
+    return { tax, checks, ready: checks.every((c) => c.ok), timeline: einv.TIMELINE, customizationId: einv.CUSTOMIZATION_ID, invoices: invoices().length };
+  }
+
+  // ---------- quick setup imports ----------
+  function importMenu({ rows, replace = false } = {}) {
+    assert(Array.isArray(rows) && rows.length > 0, 400, 'The file has no rows');
+    assert(rows.length <= 1000, 400, 'Up to 1,000 dishes per import');
+    const { dishes, skipped } = menuImport.rowsToDishes(rows, db.ingredients);
+    assert(dishes.length > 0, 400, 'No dishes found – the file needs at least a name and a price column');
+    if (replace) db.menu = [];
+    const results = dishes.map((d) => {
+      const existing = db.menu.find((m) => m.name.toLowerCase() === d.name.toLowerCase());
+      const body = { ...d, recipe: d.recipe.length ? d.recipe : existing?.recipe || [], channels: existing?.channels, popular: existing?.popular };
+      const saved = saveMenuItem(existing?.id || null, body);
+      return { id: saved.id, name: saved.name, updated: Boolean(existing), recipe: saved.recipe.length, unknownIngredients: d.unknownIngredients };
+    });
+    return { imported: results.length, created: results.filter((r) => !r.updated).length, updated: results.filter((r) => r.updated).length, withoutRecipe: results.filter((r) => !r.recipe).length, skipped, results };
+  }
+
+  function importIngredients({ rows, branchId } = {}) {
+    assert(Array.isArray(rows) && rows.length > 0, 400, 'The file has no rows');
+    const { items, skipped } = menuImport.rowsToIngredients(rows);
+    assert(items.length > 0, 400, 'No ingredients found – the file needs at least a name column');
+    const b = branchId ? branch(branchId) : null;
+    const results = items.map((it) => {
+      const existing = db.ingredients.find((i) => i.name.toLowerCase() === it.name.toLowerCase());
+      const saved = saveIngredient(existing?.id || null, { ...it, barcode: it.barcode || existing?.barcode || '' });
+      if (b && it.qty != null) stockOf(b.id)[saved.id] = round(it.qty, 3);
+      return { id: saved.id, name: saved.name, updated: Boolean(existing) };
+    });
+    save();
+    return { imported: results.length, created: results.filter((r) => !r.updated).length, updated: results.filter((r) => r.updated).length, skipped };
+  }
+
+  async function readMenuPhoto({ image } = {}) {
+    assert(menuPhotoReader, 501, 'Reading menu photos needs the Muratab server with a Claude API key (ANTHROPIC_API_KEY). Upload a spreadsheet or CSV instead.');
+    const rows = await menuPhotoReader(image);
+    return { rows, preview: menuImport.rowsToDishes(rows, db.ingredients) };
+  }
+
   // ---------- order hub & restaurant profile ----------
   const ctx = {
     get db() { return db; },
@@ -719,6 +1012,11 @@ function createApp({
     profile, hub, checkWebhook, deleteBranch,
     profileSummary: () => profile.summary(now()),
     channels: () => ({ list: Object.values(CHANNELS), config: db.channels }),
+    ramadanStatus, updateRamadan, ramadanPlan, cities: () => ramadan.CITIES,
+    submitCount, profitReport, updateChannelCosts,
+    updateTax, createInvoice, importInvoiceXml, simulateSupplierInvoice, setInvoiceStatus, invoiceXml, listInvoices, einvoiceReadiness,
+    importMenu, importIngredients, readMenuPhoto, parseCSV: menuImport.parseCSV,
+    support: () => ({ whatsapp: support.whatsapp || '', hours: support.hours || '', photoImport: Boolean(menuPhotoReader) }),
     branches: () => db.branches,
     ingredients: () => db.ingredients,
     menu: () => db.menu,

@@ -67,7 +67,10 @@ test('ingredients and dishes can be created, edited and deleted', () => {
 
   const dish = app.saveMenuItem(null, { name: 'Halloumi Wrap', price: 36, recipe: [{ ingredientId: 'halloumi', qty: 0.08 }, { ingredientId: 'lettuce', qty: 0.03 }] });
   assert.throws(() => app.deleteIngredient('halloumi'), (e) => e.status === 409 && /Halloumi Wrap/.test(e.message));
-  assert.throws(() => app.saveMenuItem(null, { name: 'Bad', price: 1, recipe: [] }), (e) => e.status === 400);
+  // a dish may be saved without a recipe (e.g. imported from a spreadsheet); stock simply isn't tracked for it yet
+  const bare = app.saveMenuItem(null, { name: 'Imported Dish', price: 10, recipe: [] });
+  assert.equal(app.menuAvailability('marina').find((m) => m.menuItemId === bare.id).noRecipe, true);
+  app.deleteMenuItem(bare.id);
   assert.throws(() => app.saveMenuItem(null, { name: 'Bad', price: 1, recipe: [{ ingredientId: 'nope', qty: 1 }] }), (e) => e.status === 400);
 
   app.adjustStock('marina', { ingredientId: 'halloumi', countedQty: 1 });

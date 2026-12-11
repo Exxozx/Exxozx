@@ -51,7 +51,8 @@ STEP_VIEWS.welcome = {
   bind(root) {
     preloadVenueFonts();
     root.querySelectorAll('[data-venue-card] input').forEach((i) => i.addEventListener('change', async () => { await savePrefs({ venue: i.value }); render(); }));
-    root.querySelectorAll('[data-look-lang]').forEach((b) => b.addEventListener('click', async () => { await savePrefs({ language: b.dataset.lookLang }); render(); }));
+    root.querySelectorAll('[data-look-lang]').forEach((b) => b.addEventListener('click', async () => { await setRestaurantLanguage(b.dataset.lookLang); render(); }));
+    bindNumerals(root);
   },
   async save(root) {
     const choice = root.querySelector('input[name=start]:checked')?.value;
@@ -234,6 +235,7 @@ STEP_VIEWS.stock = {
     return `<p class="muted">${t('List what you cook with and how much is on the shelf now at each location. Muratab subtracts what every order uses and warns you before you run out.')}</p>
     <datalist id="unitList">${UNITS.map((u) => `<option value="${u}">`).join('')}</datalist>
     <datalist id="ingCatList">${cats.map((c) => `<option value="${esc(c)}">`).join('')}</datalist>
+    <div class="actions">${typeBtn('data-import="ingredients"', t('Import from a spreadsheet'), 'btn')}</div>
     <div class="quotes">${t('Quick add:')} ${SUGGESTED_INGREDIENTS.filter(([n]) => !rows.some((r) => r.name.toLowerCase() === n.toLowerCase())).map(([n], k) => `<button type="button" class="quote" data-suggest-ing="${k}">+ ${t(n)}</button>`).join('')}</div>
     <div class="table-wrap"><table class="grid-edit">
       <thead><tr><th>${t('Ingredient')}</th><th>${t('Unit')}</th><th>${t('Category')}</th><th>${t('Shelf life (days)')}</th>${state.branches.map((b) => `<th>${t('On hand')} · ${esc(b.name)}</th>`).join('')}<th></th></tr></thead>
@@ -241,6 +243,7 @@ STEP_VIEWS.stock = {
     <div>${typeBtn('data-add-ing', t('+ Add ingredient'))}</div>`;
   },
   bind(root) {
+    root.querySelector('[data-import="ingredients"]').addEventListener('click', () => openImport('ingredients', { onDone: () => { state.wizard.drafts.stock = null; render(); } }));
     root.querySelector('[data-add-ing]').addEventListener('click', () => { collectStock(root).push({ name: '', unit: 'kg', category: '', shelfLifeDays: 7, stock: {} }); render(); });
     root.querySelectorAll('[data-del-ing]').forEach((b) => b.addEventListener('click', () => b.closest('tr').remove()));
     root.querySelectorAll('[data-suggest-ing]').forEach((b) => b.addEventListener('click', () => {
@@ -272,10 +275,11 @@ STEP_VIEWS.menu = {
           <span class="sub muted">${esc(m.recipe.map((r) => `${r.qty} ${ingUnit(r.ingredientId)} ${ingName(r.ingredientId)}`).join(', '))}</span></div></div>
         <div class="actions">${typeBtn(`data-edit-dish="${m.id}"`, t('Edit'))}${typeBtn(`data-del-dish="${m.id}"`, t('Delete'), 'btn sm danger')}</div></div>`).join('')}
     </div></div>`).join('') || `<div class="card empty">${t('No dishes yet.')}</div>`}
-    <div>${typeBtn('data-add-dish', t('+ Add dish'), 'btn primary')}</div>`;
+    <div class="actions">${typeBtn('data-add-dish', t('+ Add dish'), 'btn primary')}${typeBtn('data-import="menu"', t('Import from a spreadsheet or photo'), 'btn')}</div>`;
   },
   bind(root) {
     root.querySelector('[data-add-dish]').addEventListener('click', () => dishForm());
+    root.querySelector('[data-import="menu"]').addEventListener('click', () => openImport('menu', { onDone: () => render() }));
     root.querySelectorAll('[data-edit-dish]').forEach((b) => b.addEventListener('click', () => dishForm(state.menu.find((m) => m.id === b.dataset.editDish))));
     root.querySelectorAll('[data-del-dish]').forEach((b) => b.addEventListener('click', () => {
       const m = state.menu.find((x) => x.id === b.dataset.delDish);

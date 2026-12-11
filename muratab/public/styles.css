@@ -586,3 +586,81 @@ html[data-venue] .hero.has-cover::before { background: linear-gradient(0deg, rgb
 .team-ctl select { padding: 4px 8px; font-size: 12px; }
 .team-bar .btn { background: transparent; color: var(--bg); border-color: color-mix(in srgb, var(--bg) 45%, transparent); }
 @media (max-width: 900px) { .team-note { display: none; } .team-bar { gap: 6px 10px; } }
+
+/* ---------- more languages ---------- */
+:root[lang="hi"] { --font: "Noto Sans Devanagari", "Inter", system-ui, sans-serif; }
+:root[lang="ur"] { --font: "Noto Sans Arabic", "Inter", system-ui, sans-serif; --display: "Noto Kufi Arabic", "Noto Sans Arabic", system-ui, sans-serif; }
+:root[lang="ur"] h1, :root[lang="ur"] h2, :root[lang="ur"] h3, :root[lang="hi"] h1, :root[lang="hi"] h2 { letter-spacing: 0; text-transform: none; }
+.lang-select { font-size: 13px; padding: 6px 8px; max-width: 120px; }
+.help-btn { display: inline-flex; gap: 6px; align-items: center; }
+.help-btn > span:first-child { width: 18px; height: 18px; border-radius: 50%; display: inline-grid; place-items: center; background: var(--accent); color: var(--accent-ink); font-weight: 700; font-size: 12px; }
+.small { font-size: 12px; }
+
+/* ---------- tips & help ---------- */
+.tip { display: flex; gap: 10px; align-items: center; padding: 10px 14px; border-radius: var(--radius-sm); background: var(--accent-soft); color: var(--text); font-size: 13px; }
+.tip > span:nth-child(2) { flex: 1; min-width: 0; }
+.tip-icon { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--accent-ink); font-weight: 700; flex: none; }
+.tip-x { border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 14px; padding: 4px; }
+.help-tips { margin: 0; padding-inline-start: 20px; display: grid; gap: 8px; }
+.support { display: grid; gap: 8px; padding: 14px; }
+.btn.whatsapp { background: #128c4b; border-color: #128c4b; color: #fff; text-align: center; text-decoration: none; justify-self: start; }
+
+/* ---------- Ramadan ---------- */
+.ramadan-hero { padding: 22px; display: grid; gap: 14px; background: linear-gradient(135deg, var(--accent-soft), var(--surface) 75%); }
+.ramadan-hero.on { background: linear-gradient(135deg, color-mix(in srgb, #c9a86a 30%, var(--surface)), var(--surface) 75%); }
+.r-times { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.r-times div { display: grid; gap: 2px; }
+.r-times span { font-size: 12px; color: var(--muted); }
+.r-times b { font-family: var(--display); font-size: 28px; font-variant-numeric: tabular-nums; }
+.r-times small { font-size: 11px; color: var(--muted); }
+svg.hours { width: 100%; height: auto; display: block; }
+svg.hours rect { fill: color-mix(in srgb, var(--accent) 35%, var(--surface-2)); }
+svg.hours rect.peak { fill: var(--accent); }
+svg.hours rect.suhoor { fill: color-mix(in srgb, var(--blue) 55%, var(--surface-2)); }
+svg.hours text { fill: var(--muted); font-size: 11px; font-family: var(--font); }
+svg.hours .mark { stroke: var(--accent); stroke-dasharray: 3 3; }
+svg.hours .mark-label { fill: var(--accent); font-weight: 600; }
+.win-list { display: grid; gap: 6px; margin-top: 12px; }
+.win-list div { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto auto; gap: 10px; align-items: center; font-size: 13px; }
+.win-dot { width: 10px; height: 10px; border-radius: 3px; background: color-mix(in srgb, var(--accent) 35%, var(--surface-2)); }
+.win-dot.win-iftar { background: var(--accent); }
+.win-dot.win-suhoor { background: color-mix(in srgb, var(--blue) 55%, var(--surface-2)); }
+
+/* ---------- profit ---------- */
+.tile.static { cursor: default; }
+.tile.static:hover { border-color: var(--border); }
+.profit-table td.loss { background: var(--red-soft); color: var(--red); }
+.warn-line { color: var(--amber); }
+
+/* ---------- invoices ---------- */
+.list-item.next { background: var(--accent-soft); }
+.callout.bad { background: var(--red-soft); border-color: transparent; color: var(--red); }
+.callout.offline { background: var(--amber-soft); border-color: transparent; color: var(--amber); font-weight: 600; }
+.issues { margin: 0; padding-inline-start: 20px; color: var(--amber); }
+
+/* ---------- stock count (phone first) ---------- */
+.count-bar { padding: 14px; display: grid; gap: 12px; position: sticky; top: calc(env(safe-area-inset-top, 0px) + 64px); z-index: 3; }
+.progress { height: 8px; border-radius: 5px; background: var(--grey-soft); overflow: hidden; }
+.progress i { display: block; height: 100%; background: var(--accent); transition: width .2s; }
+.count-tools { display: flex; flex-wrap: wrap; gap: 8px; }
+.count-tools input { flex: 1 1 180px; min-width: 0; font-size: 16px; padding: 12px; }
+.count-tools .scan { font-family: var(--mono); }
+#camView { width: 100%; max-height: 260px; border-radius: var(--radius-sm); background: #000; object-fit: cover; }
+.count-list { display: grid; gap: 8px; }
+.count-row { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.count-row.done { border-color: color-mix(in srgb, var(--green) 50%, var(--border)); background: color-mix(in srgb, var(--green-soft) 55%, var(--surface)); }
+.count-row.focus { box-shadow: 0 0 0 3px var(--accent); }
+.count-name { min-width: 0; flex: 1 1 180px; }
+.count-ctl { display: flex; gap: 8px; align-items: center; }
+.count-ctl input { width: 96px; font-size: 20px; text-align: center; padding: 10px 6px; font-variant-numeric: tabular-nums; }
+.big-btn { width: 52px; height: 52px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font-size: 26px; font-weight: 600; cursor: pointer; }
+.big-btn:active { transform: scale(.96); background: var(--accent-soft); }
+.count-foot { position: sticky; bottom: 0; display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 14px; z-index: 3; }
+@media (max-width: 900px) {
+  .count-foot { bottom: calc(70px + env(safe-area-inset-bottom, 0px)); }
+  .count-bar { top: calc(env(safe-area-inset-top, 0px) + 62px); }
+  .help-label { display: none; }
+  .r-times { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .count-ctl { width: 100%; }
+  .count-ctl input { flex: 1; }
+}

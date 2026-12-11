@@ -5,6 +5,7 @@ const path = require('path');
 const { createApp } = require('./src/app');
 const { createRouter } = require('./src/routes');
 const { CHANNELS, httpTransport } = require('./src/integrations');
+const { createMenuPhotoReader } = require('./src/menuphoto');
 
 function platformConfig() {
   return Object.fromEntries(Object.keys(CHANNELS).map((c) => {
@@ -97,6 +98,9 @@ if (require.main === module) {
     // Delivery platforms: set e.g. TALABAT_API_URL + TALABAT_API_TOKEN to send real status/menu
     // updates, and TALABAT_WEBHOOK_SECRET to require that secret on incoming order webhooks.
     transport: httpTransport(platformConfig()),
+    // Menu photos are read with Claude when a key is set; support details show in the help panel.
+    menuPhotoReader: createMenuPhotoReader({ apiKey: process.env.ANTHROPIC_API_KEY, model: process.env.MENU_PHOTO_MODEL || undefined }),
+    support: { whatsapp: process.env.SUPPORT_WHATSAPP || '', hours: process.env.SUPPORT_HOURS || '' },
     webhookSecrets: Object.fromEntries(Object.keys(CHANNELS).map((c) => [c, process.env[`${c.toUpperCase()}_WEBHOOK_SECRET`]]).filter(([, v]) => v)),
   });
   const port = Number(process.env.PORT) || 3000;

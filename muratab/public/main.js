@@ -21,7 +21,17 @@ async function init() {
 
   document.querySelectorAll('.nav-item[data-view]').forEach((b) => b.addEventListener('click', () => { state.view = b.dataset.view; render(); }));
   $('#livePill').addEventListener('click', () => { state.view = 'prices'; render(); });
-  $('#langToggle').addEventListener('click', () => setPref('language', state.prefs.language === 'ar' ? 'en' : 'ar'));
+  // each person picks their own language on their own device; the restaurant default is in Look & feel
+  $('#langSelect').addEventListener('change', (e) => {
+    setDeviceSetting('language', e.target.value);
+    state.prefs = applyPrefs(state.prefs);
+    applyLook();
+    updateLivePill();
+    mountTeamBar();
+    render();
+  });
+  $('#helpBtn').addEventListener('click', openHelp);
+  flushCountQueue();
   $('#lookBtn').addEventListener('click', () => { document.body.classList.remove('nav-open'); openLook(); });
   const toggleNav = () => document.body.classList.toggle('nav-open');
   $('#menuBtn').addEventListener('click', toggleNav);
